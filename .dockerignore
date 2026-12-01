@@ -1,0 +1,11 @@
+.git
+.env*
+.docker-local
+auth.json
+vendor
+node_modules
+bootstrap/cache/*.php
+storage
+database/*.sqlite*
+public/storage
+public/hot

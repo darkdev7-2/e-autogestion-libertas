@@ -1,0 +1,2848 @@
+:root {
+    --autosur-blue: #2f55d4;
+    --autosur-blue-deep: #2446b7;
+    --autosur-coral: #f26d4a;
+    --autosur-coral-deep: #d95a3c;
+    --autosur-ink: #111827;
+    --autosur-ink-soft: #1d2436;
+    --autosur-surface: #f6f7fb;
+    --autosur-surface-soft: #eef2ff;
+    --autosur-line: #dce4f3;
+    --autosur-muted: #667089;
+    --libertas-admin-sidebar-bg: var(--autosur-ink-soft);
+    --libertas-admin-sidebar-accent: var(--autosur-blue);
+    --libertas-admin-surface: var(--autosur-surface);
+    --libertas-client-sidebar-bg: #172132;
+    --libertas-client-sidebar-accent: var(--autosur-blue);
+}
+
+body.adminlte-admin {
+    font-family: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: var(--libertas-admin-surface);
+}
+
+body.adminlte-client {
+    font-family: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: var(--libertas-admin-surface);
+}
+
+.adminlte-admin .app-wrapper {
+    min-height: 100vh;
+}
+
+.adminlte-client .app-wrapper {
+    min-height: 100vh;
+}
+
+.adminlte-admin .app-main {
+    background-color: var(--libertas-admin-surface);
+}
+
+.adminlte-client .app-main {
+    background-color: var(--libertas-admin-surface);
+}
+
+.adminlte-admin .app-sidebar {
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, #151d2e 0%, var(--libertas-admin-sidebar-bg) 100%);
+}
+
+.adminlte-client .app-sidebar {
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, #151d2e 0%, var(--libertas-client-sidebar-bg) 100%);
+}
+
+.adminlte-admin .sidebar-wrapper {
+    flex: 1 1 auto;
+}
+
+.adminlte-client .sidebar-wrapper {
+    flex: 1 1 auto;
+}
+
+.adminlte-admin .sidebar-brand {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.adminlte-client .sidebar-brand {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.adminlte-admin .brand-link {
+    color: #fff;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.adminlte-client .brand-link {
+    color: #fff;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.adminlte-admin .brand-logo-image,
+.adminlte-client .brand-logo-image {
+    display: block;
+    max-width: 100%;
+    object-fit: contain;
+}
+
+.adminlte-admin .brand-logo-image--sidebar,
+.adminlte-client .brand-logo-image--sidebar {
+    height: 2.75rem;
+    width: auto;
+}
+
+.adminlte-admin .brand-link:hover {
+    color: #fff4ef;
+}
+
+.adminlte-client .brand-link:hover {
+    color: #fff4ef;
+}
+
+.adminlte-admin .sidebar-menu > .nav-header {
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.adminlte-client .sidebar-menu > .nav-header {
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.adminlte-admin .sidebar-menu .nav-link {
+    border-radius: 0.85rem;
+    color: rgba(255, 255, 255, 0.78);
+    font-weight: 500;
+    margin: 0.15rem 0.5rem;
+}
+
+.adminlte-client .sidebar-menu .nav-link {
+    border-radius: 0.85rem;
+    color: rgba(255, 255, 255, 0.78);
+    font-weight: 500;
+    margin: 0.15rem 0.5rem;
+}
+
+.adminlte-admin .sidebar-menu .nav-link:hover,
+.adminlte-admin .sidebar-menu .nav-link:focus {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #fff;
+}
+
+.adminlte-client .sidebar-menu .nav-link:hover,
+.adminlte-client .sidebar-menu .nav-link:focus {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #fff;
+}
+
+.adminlte-admin .sidebar-menu .nav-link.active {
+    background: linear-gradient(135deg, #4267e1 0%, var(--libertas-admin-sidebar-accent) 100%);
+    box-shadow: 0 12px 24px rgba(47, 85, 212, 0.24);
+    color: #fff;
+}
+
+.adminlte-client .sidebar-menu .nav-link.active {
+    background: linear-gradient(135deg, #4267e1 0%, var(--libertas-client-sidebar-accent) 100%);
+    box-shadow: 0 12px 24px rgba(47, 85, 212, 0.24);
+    color: #fff;
+}
+
+.adminlte-admin .sidebar-menu .nav-link svg,
+.adminlte-admin .app-header .nav-link svg {
+    height: 1rem;
+    width: 1rem;
+}
+
+.adminlte-client .sidebar-menu .nav-link svg,
+.adminlte-client .app-header .nav-link svg {
+    height: 1rem;
+    width: 1rem;
+}
+
+.adminlte-admin .sidebar-user-panel {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.adminlte-client .sidebar-user-panel {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.adminlte-admin .app-header.navbar {
+    border-bottom: 1px solid var(--autosur-line);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+
+.adminlte-admin .app-content-header {
+    padding: 1rem 0 0.5rem;
+}
+
+.libertas-breadcrumb-nav {
+    min-height: 2.25rem;
+}
+
+.libertas-breadcrumb-list {
+    row-gap: 0.35rem;
+}
+
+.libertas-breadcrumb-link,
+.libertas-breadcrumb-current {
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.libertas-breadcrumb-link {
+    color: var(--autosur-ink-soft);
+    transition: color 0.18s ease-in-out;
+}
+
+.libertas-breadcrumb-link:hover {
+    color: var(--autosur-blue);
+}
+
+.libertas-breadcrumb-current {
+    color: var(--autosur-muted);
+}
+
+.libertas-breadcrumb-home-icon,
+.libertas-breadcrumb-separator {
+    color: #9aa4b5;
+    flex: 0 0 auto;
+    height: 0.9rem;
+    width: 0.9rem;
+}
+
+@media (max-width: 575.98px) {
+    .libertas-breadcrumb-link,
+    .libertas-breadcrumb-current {
+        font-size: 0.88rem;
+    }
+}
+
+.adminlte-admin .app-content {
+    padding-bottom: 1.5rem;
+}
+
+.adminlte-admin .app-footer {
+    border-top: 1px solid var(--autosur-line);
+    background-color: #fff;
+    color: var(--autosur-muted);
+}
+
+.adminlte-admin .content-card {
+    border: 1px solid var(--autosur-line);
+    border-radius: 1rem;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.adminlte-admin .content-card .card-header {
+    background-color: #fff;
+    border-bottom: 1px solid #edf2fb;
+}
+
+.adminlte-admin .content-card .card-header,
+.adminlte-client .content-card .card-header {
+    padding: 1.05rem 1.25rem;
+}
+
+.adminlte-admin .content-card .card-header .card-title,
+.adminlte-client .content-card .card-header .card-title {
+    float: none;
+    margin: 0;
+}
+
+.adminlte-admin .content-card .card-header .btn,
+.adminlte-client .content-card .card-header .btn {
+    border-radius: 0.85rem;
+    font-weight: 700;
+}
+
+.adminlte-admin .card-header.d-flex,
+.adminlte-client .card-header.d-flex {
+    gap: 0.75rem;
+}
+
+.adminlte-admin .card-header.d-flex > .badge:last-child,
+.adminlte-admin .card-header.d-flex > .btn:last-child,
+.adminlte-admin .card-header.d-flex > .btn-group:last-child,
+.adminlte-admin .card-header.d-flex > form:last-child,
+.adminlte-client .card-header.d-flex > .badge:last-child,
+.adminlte-client .card-header.d-flex > .btn:last-child,
+.adminlte-client .card-header.d-flex > .btn-group:last-child,
+.adminlte-client .card-header.d-flex > form:last-child {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+}
+
+.adminlte-admin .autosur-section-head,
+.adminlte-client .autosur-section-head {
+    align-items: start !important;
+    background: linear-gradient(180deg, rgba(248, 250, 255, 0.96), #fff 80%);
+    border-bottom: 1px solid #edf2fb;
+    display: grid !important;
+    gap: 0.9rem 1rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 1.15rem 1.25rem;
+}
+
+.adminlte-admin .autosur-section-head > :first-child,
+.adminlte-client .autosur-section-head > :first-child {
+    max-width: 46rem;
+    min-width: 0;
+}
+
+.adminlte-admin .autosur-section-head h3,
+.adminlte-admin .autosur-section-head h5,
+.adminlte-admin .autosur-section-head .card-title,
+.adminlte-client .autosur-section-head h3,
+.adminlte-client .autosur-section-head h5,
+.adminlte-client .autosur-section-head .card-title {
+    color: var(--autosur-ink);
+    float: none;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+    margin: 0;
+}
+
+.adminlte-admin .autosur-section-head p,
+.adminlte-client .autosur-section-head p {
+    color: var(--autosur-muted);
+    margin: 0.35rem 0 0;
+    max-width: 40rem;
+}
+
+.adminlte-admin .autosur-section-head .btn,
+.adminlte-admin .autosur-section-head .badge,
+.adminlte-client .autosur-section-head .btn,
+.adminlte-client .autosur-section-head .badge {
+    align-self: center;
+    margin-inline-start: 0;
+    white-space: nowrap;
+}
+
+.adminlte-admin .autosur-section-head > .btn,
+.adminlte-admin .autosur-section-head > .badge,
+.adminlte-admin .autosur-section-head > .btn-group,
+.adminlte-admin .autosur-section-head > .dropdown,
+.adminlte-admin .autosur-section-head > form,
+.adminlte-client .autosur-section-head > .btn,
+.adminlte-client .autosur-section-head > .badge,
+.adminlte-client .autosur-section-head > .btn-group,
+.adminlte-client .autosur-section-head > .dropdown,
+.adminlte-client .autosur-section-head > form {
+    justify-self: end;
+    margin-inline-start: auto;
+    width: fit-content;
+}
+
+.adminlte-admin .autosur-section-head .btn.btn-link,
+.adminlte-client .autosur-section-head .btn.btn-link {
+    border-radius: 0;
+    padding-inline: 0;
+}
+
+.adminlte-admin .metric-card {
+    border: 0;
+    border-radius: 1rem;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+}
+
+.adminlte-admin .metric-card .card-body {
+    padding: 1.1rem 1.25rem;
+}
+
+.adminlte-admin .metric-card .metric-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.adminlte-admin .metric-card .metric-value {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.adminlte-admin .autosur-toolbar-card,
+.adminlte-client .autosur-toolbar-card {
+    border-radius: 1rem;
+}
+
+.adminlte-admin .autosur-request-toolbar .card-body,
+.adminlte-client .autosur-request-toolbar .card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+}
+
+.adminlte-admin .autosur-request-toolbar__meta,
+.adminlte-client .autosur-request-toolbar__meta {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.adminlte-admin .autosur-request-toolbar__meta .btn,
+.adminlte-client .autosur-request-toolbar__meta .btn {
+    font-weight: 700;
+}
+
+.adminlte-admin .autosur-request-toolbar__meta .badge,
+.adminlte-client .autosur-request-toolbar__meta .badge {
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+.adminlte-admin .autosur-request-stat,
+.adminlte-client .autosur-request-stat {
+    border: 1px solid rgba(220, 228, 243, 0.95);
+    border-radius: 1rem;
+    box-shadow: none;
+}
+
+.adminlte-admin .autosur-request-stat .card-body,
+.adminlte-client .autosur-request-stat .card-body {
+    display: grid;
+    gap: 0.35rem;
+    padding: 1rem 1.1rem;
+}
+
+.adminlte-admin .autosur-request-stat__label,
+.adminlte-client .autosur-request-stat__label {
+    color: var(--autosur-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.adminlte-admin .autosur-request-stat__value,
+.adminlte-client .autosur-request-stat__value {
+    color: var(--autosur-ink);
+    font-size: 1.6rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.adminlte-admin .autosur-request-stat__copy,
+.adminlte-client .autosur-request-stat__copy {
+    color: var(--autosur-muted);
+    font-size: 0.92rem;
+    line-height: 1.45;
+}
+
+.adminlte-admin .autosur-request-table td,
+.adminlte-client .autosur-request-table td {
+    padding-block: 1rem;
+}
+
+.adminlte-admin .autosur-request-table__title,
+.adminlte-client .autosur-request-table__title {
+    color: var(--autosur-ink);
+    font-weight: 700;
+}
+
+.adminlte-admin .autosur-request-table__meta,
+.adminlte-client .autosur-request-table__meta {
+    color: var(--autosur-muted);
+    display: block;
+    font-size: 0.86rem;
+    margin-top: 0.2rem;
+}
+
+.adminlte-admin .autosur-request-next,
+.adminlte-client .autosur-request-next {
+    color: var(--autosur-muted);
+    display: block;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    margin-top: 0.35rem;
+    max-width: 24rem;
+}
+
+.adminlte-admin .autosur-request-side-card,
+.adminlte-client .autosur-request-side-card {
+    border-radius: 1rem;
+}
+
+.adminlte-admin .autosur-request-kicker,
+.adminlte-client .autosur-request-kicker {
+    color: var(--autosur-primary);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.adminlte-admin .autosur-request-detail-grid,
+.adminlte-client .autosur-request-detail-grid {
+    display: grid;
+    gap: 1rem 1.25rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.adminlte-admin .autosur-request-detail-grid__item,
+.adminlte-client .autosur-request-detail-grid__item {
+    min-width: 0;
+}
+
+.adminlte-admin .autosur-request-detail-grid__item--full,
+.adminlte-client .autosur-request-detail-grid__item--full {
+    grid-column: 1 / -1;
+}
+
+.adminlte-admin .autosur-request-detail-grid__label,
+.adminlte-client .autosur-request-detail-grid__label {
+    color: var(--autosur-muted);
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.3rem;
+    text-transform: uppercase;
+}
+
+.adminlte-admin .autosur-request-detail-grid__value,
+.adminlte-client .autosur-request-detail-grid__value {
+    color: var(--autosur-ink-soft);
+    line-height: 1.55;
+}
+
+.adminlte-admin .autosur-request-type,
+.adminlte-client .autosur-request-type {
+    color: var(--autosur-ink);
+    font-weight: 700;
+}
+
+.adminlte-admin .autosur-request-aside-stack,
+.adminlte-client .autosur-request-aside-stack {
+    display: grid;
+    gap: 1rem;
+}
+
+.adminlte-admin .autosur-request-action-card,
+.adminlte-client .autosur-request-action-card {
+    background: linear-gradient(180deg, rgba(238, 242, 255, 0.8), #fff 72%);
+}
+
+.adminlte-admin .autosur-request-amount,
+.adminlte-client .autosur-request-amount {
+    color: var(--autosur-ink);
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+}
+
+.adminlte-admin .autosur-request-note,
+.adminlte-client .autosur-request-note {
+    background: rgba(238, 242, 255, 0.9);
+    border: 1px solid rgba(220, 228, 243, 0.95);
+    border-radius: 0.9rem;
+    color: var(--autosur-muted);
+    line-height: 1.55;
+    padding: 0.9rem 1rem;
+}
+
+.adminlte-admin .autosur-public-request-workbench,
+.adminlte-client .autosur-public-request-workbench {
+    border-radius: 1rem;
+    overflow: hidden;
+}
+
+.adminlte-admin .autosur-public-request-page,
+.adminlte-client .autosur-public-request-page {
+    display: grid;
+    gap: 1.2rem;
+}
+
+.adminlte-admin .autosur-public-request-page__lead,
+.adminlte-client .autosur-public-request-page__lead {
+    display: grid;
+    gap: 0.7rem;
+}
+
+.adminlte-admin .autosur-public-request-page__head,
+.adminlte-client .autosur-public-request-page__head {
+    align-items: end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 1.25rem;
+    justify-content: space-between;
+}
+
+.adminlte-admin .autosur-public-request-page__intro,
+.adminlte-client .autosur-public-request-page__intro {
+    display: grid;
+    gap: 0.45rem;
+    max-width: 58rem;
+}
+
+.adminlte-admin .autosur-public-request-page__title,
+.adminlte-client .autosur-public-request-page__title {
+    color: var(--autosur-ink);
+    font-size: 2.15rem;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+    margin: 0;
+}
+
+.adminlte-admin .autosur-public-request-page__copy,
+.adminlte-client .autosur-public-request-page__copy {
+    color: var(--autosur-muted);
+    line-height: 1.65;
+    margin: 0;
+}
+
+.adminlte-admin .autosur-public-request-page__actions,
+.adminlte-client .autosur-public-request-page__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.adminlte-admin .autosur-public-request-head,
+.adminlte-client .autosur-public-request-head {
+    border-bottom: 1px solid rgba(220, 228, 243, 0.92);
+    display: grid;
+    gap: 1rem;
+    padding: 1.5rem 1.6rem;
+}
+
+.adminlte-admin .autosur-public-request-summary,
+.adminlte-client .autosur-public-request-summary {
+    display: grid;
+    gap: 0.45rem;
+}
+
+.adminlte-admin .autosur-public-request-title,
+.adminlte-client .autosur-public-request-title {
+    color: var(--autosur-ink);
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.02;
+    margin: 0;
+}
+
+.adminlte-admin .autosur-public-request-copy,
+.adminlte-client .autosur-public-request-copy {
+    color: var(--autosur-muted);
+    line-height: 1.65;
+    margin: 0;
+    max-width: 58rem;
+}
+
+.adminlte-admin .autosur-public-request-pills,
+.adminlte-client .autosur-public-request-pills {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.adminlte-admin .autosur-public-request-pill,
+.adminlte-client .autosur-public-request-pill {
+    align-items: center;
+    background: rgba(248, 250, 255, 0.94);
+    border: 1px solid rgba(220, 228, 243, 0.95);
+    border-radius: 999px;
+    color: var(--autosur-ink-soft);
+    display: inline-flex;
+    font-size: 0.84rem;
+    font-weight: 700;
+    min-height: 2.2rem;
+    padding: 0.45rem 0.8rem;
+}
+
+.adminlte-admin .autosur-public-request-pill--strong,
+.adminlte-client .autosur-public-request-pill--strong {
+    background: rgba(47, 85, 212, 0.08);
+    border-color: rgba(47, 85, 212, 0.16);
+    color: var(--autosur-primary);
+}
+
+.adminlte-admin .autosur-public-request-workbench--intake .autosur-public-request-head,
+.adminlte-client .autosur-public-request-workbench--intake .autosur-public-request-head {
+    gap: 1.15rem;
+    padding: 1.35rem 1.6rem;
+}
+
+.adminlte-admin .autosur-public-request-grid,
+.adminlte-client .autosur-public-request-grid {
+    display: grid;
+}
+
+.adminlte-admin .autosur-public-request-main,
+.adminlte-client .autosur-public-request-main {
+    display: grid;
+    gap: 1.5rem;
+    padding: 1.5rem 1.6rem;
+}
+
+.adminlte-admin .autosur-public-request-workbench--intake .autosur-public-request-main,
+.adminlte-client .autosur-public-request-workbench--intake .autosur-public-request-main {
+    gap: 1.35rem;
+}
+
+.adminlte-admin .autosur-public-request-section,
+.adminlte-client .autosur-public-request-section {
+    display: grid;
+    gap: 1rem;
+}
+
+.adminlte-admin .autosur-public-request-workbench--intake .autosur-public-request-section,
+.adminlte-client .autosur-public-request-workbench--intake .autosur-public-request-section {
+    gap: 0.9rem;
+}
+
+.adminlte-admin .autosur-public-request-section + .autosur-public-request-section,
+.adminlte-client .autosur-public-request-section + .autosur-public-request-section {
+    border-top: 1px solid rgba(220, 228, 243, 0.92);
+    padding-top: 1.4rem;
+}
+
+.adminlte-admin .autosur-public-request-section__head,
+.adminlte-client .autosur-public-request-section__head {
+    display: grid;
+    gap: 0.3rem;
+}
+
+.adminlte-admin .autosur-public-request-section__title,
+.adminlte-client .autosur-public-request-section__title {
+    color: var(--autosur-ink);
+    font-size: 1.2rem;
+    font-weight: 800;
+    line-height: 1.15;
+    margin: 0;
+}
+
+.adminlte-admin .autosur-public-request-section__copy,
+.adminlte-client .autosur-public-request-section__copy {
+    color: var(--autosur-muted);
+    line-height: 1.6;
+    margin: 0;
+}
+
+.adminlte-admin .autosur-public-request-facts,
+.adminlte-client .autosur-public-request-facts {
+    display: grid;
+    gap: 1rem 1.25rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
+}
+
+.adminlte-admin .autosur-public-request-fact,
+.adminlte-client .autosur-public-request-fact {
+    min-width: 0;
+}
+
+.adminlte-admin .autosur-public-request-fact--full,
+.adminlte-client .autosur-public-request-fact--full {
+    grid-column: 1 / -1;
+}
+
+.adminlte-admin .autosur-public-request-fact dt,
+.adminlte-client .autosur-public-request-fact dt {
+    color: var(--autosur-muted);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    margin: 0 0 0.35rem;
+    text-transform: uppercase;
+}
+
+.adminlte-admin .autosur-public-request-fact dd,
+.adminlte-client .autosur-public-request-fact dd {
+    color: var(--autosur-ink-soft);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.55;
+    margin: 0;
+}
+
+.adminlte-admin .autosur-public-request-message,
+.adminlte-client .autosur-public-request-message {
+    background: rgba(248, 250, 255, 0.9);
+    border: 1px solid rgba(220, 228, 243, 0.95);
+    border-radius: 0.95rem;
+    color: var(--autosur-ink-soft);
+    line-height: 1.65;
+    padding: 1rem 1.05rem;
+}
+
+.adminlte-admin .autosur-public-request-inline-note,
+.adminlte-client .autosur-public-request-inline-note {
+    border-top: 1px solid rgba(220, 228, 243, 0.92);
+    color: var(--autosur-ink-soft);
+    display: grid;
+    gap: 0.35rem;
+    line-height: 1.6;
+    max-width: 56rem;
+    padding-top: 1rem;
+}
+
+.adminlte-admin .autosur-public-request-inline-note__label,
+.adminlte-client .autosur-public-request-inline-note__label {
+    color: var(--autosur-muted);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.adminlte-admin .autosur-public-request-rail,
+.adminlte-client .autosur-public-request-rail {
+    border-top: 1px solid rgba(220, 228, 243, 0.92);
+    display: grid;
+}
+
+.adminlte-admin .autosur-public-request-rail-section,
+.adminlte-client .autosur-public-request-rail-section {
+    display: grid;
+    gap: 1rem;
+    padding: 1.5rem 1.6rem;
+}
+
+.adminlte-admin .autosur-public-request-workbench--intake .autosur-public-request-rail-section,
+.adminlte-client .autosur-public-request-workbench--intake .autosur-public-request-rail-section {
+    gap: 1.05rem;
+}
+
+.adminlte-admin .autosur-public-request-rail-section--divided,
+.adminlte-client .autosur-public-request-rail-section--divided {
+    border-top: 1px solid rgba(220, 228, 243, 0.92);
+}
+
+.adminlte-admin .autosur-public-request-divider,
+.adminlte-client .autosur-public-request-divider {
+    border-top: 1px solid rgba(220, 228, 243, 0.92);
+    margin: 0.05rem 0;
+}
+
+.adminlte-admin .autosur-public-request-form,
+.adminlte-client .autosur-public-request-form {
+    display: grid;
+    gap: 1rem;
+}
+
+.adminlte-admin .autosur-public-request-field,
+.adminlte-client .autosur-public-request-field {
+    display: grid;
+    gap: 0.55rem;
+}
+
+.adminlte-admin .autosur-public-request-rail .form-select,
+.adminlte-admin .autosur-public-request-rail .form-control,
+.adminlte-client .autosur-public-request-rail .form-select,
+.adminlte-client .autosur-public-request-rail .form-control {
+    background: rgba(248, 250, 255, 0.92);
+    border: 1px solid rgba(213, 222, 239, 0.98);
+    border-radius: 0.95rem;
+    box-shadow: none;
+    min-height: 3rem;
+    padding: 0.85rem 0.95rem;
+}
+
+.adminlte-admin .autosur-public-request-rail textarea.form-control,
+.adminlte-client .autosur-public-request-rail textarea.form-control {
+    min-height: 9rem;
+    resize: vertical;
+}
+
+.adminlte-admin .autosur-public-request-rail .form-select:focus,
+.adminlte-admin .autosur-public-request-rail .form-control:focus,
+.adminlte-client .autosur-public-request-rail .form-select:focus,
+.adminlte-client .autosur-public-request-rail .form-control:focus {
+    background: #fff;
+    border-color: rgba(47, 85, 212, 0.42);
+    box-shadow: 0 0 0 0.2rem rgba(47, 85, 212, 0.08);
+}
+
+.adminlte-admin .autosur-public-request-state,
+.adminlte-client .autosur-public-request-state {
+    background: rgba(248, 250, 255, 0.92);
+    border: 1px solid rgba(220, 228, 243, 0.95);
+    border-radius: 1rem;
+    color: var(--autosur-muted);
+    display: grid;
+    gap: 0.35rem;
+    line-height: 1.6;
+    padding: 1rem 1.05rem;
+}
+
+.adminlte-admin .autosur-public-request-state__label,
+.adminlte-client .autosur-public-request-state__label {
+    color: var(--autosur-muted);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.adminlte-admin .autosur-public-request-state__value,
+.adminlte-client .autosur-public-request-state__value {
+    color: var(--autosur-ink);
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.adminlte-admin .autosur-request-progress,
+.adminlte-client .autosur-request-progress {
+    display: grid;
+    gap: 0.95rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.adminlte-admin .autosur-request-progress__item,
+.adminlte-client .autosur-request-progress__item {
+    column-gap: 0.85rem;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+}
+
+.adminlte-admin .autosur-request-progress__item span,
+.adminlte-client .autosur-request-progress__item span {
+    color: var(--autosur-muted);
+    font-size: 0.92rem;
+    line-height: 1.5;
+}
+
+.adminlte-admin .autosur-request-progress__dot,
+.adminlte-client .autosur-request-progress__dot {
+    background: rgba(102, 112, 137, 0.18);
+    border: 1px solid rgba(102, 112, 137, 0.18);
+    border-radius: 999px;
+    display: inline-flex;
+    height: 0.9rem;
+    margin-top: 0.3rem;
+    width: 0.9rem;
+}
+
+.adminlte-admin .autosur-request-progress__item--done .autosur-request-progress__dot,
+.adminlte-client .autosur-request-progress__item--done .autosur-request-progress__dot {
+    background: var(--autosur-primary);
+    border-color: var(--autosur-primary);
+    box-shadow: 0 0 0 4px rgba(47, 85, 212, 0.12);
+}
+
+.adminlte-admin .autosur-request-progress__item--current .autosur-request-progress__dot,
+.adminlte-client .autosur-request-progress__item--current .autosur-request-progress__dot {
+    background: #fff;
+    border-color: var(--autosur-accent);
+    box-shadow: 0 0 0 4px rgba(242, 109, 74, 0.14);
+}
+
+.adminlte-admin .autosur-request-create-card,
+.adminlte-client .autosur-request-create-card {
+    border-radius: 1rem;
+}
+
+.adminlte-admin .autosur-request-create-form,
+.adminlte-client .autosur-request-create-form {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.adminlte-admin .autosur-request-create-field,
+.adminlte-client .autosur-request-create-field {
+    display: grid;
+    gap: 0.55rem;
+}
+
+.adminlte-admin .autosur-request-create-form .form-select,
+.adminlte-admin .autosur-request-create-form .form-control,
+.adminlte-client .autosur-request-create-form .form-select,
+.adminlte-client .autosur-request-create-form .form-control {
+    background: rgba(248, 250, 255, 0.92);
+    border: 1px solid rgba(213, 222, 239, 0.98);
+    border-radius: 0.95rem;
+    box-shadow: none;
+    min-height: 3rem;
+    padding: 0.85rem 0.95rem;
+}
+
+.adminlte-admin .autosur-request-create-form textarea.form-control,
+.adminlte-client .autosur-request-create-form textarea.form-control {
+    min-height: 9rem;
+    resize: vertical;
+}
+
+.adminlte-admin .autosur-request-create-form .form-select:focus,
+.adminlte-admin .autosur-request-create-form .form-control:focus,
+.adminlte-client .autosur-request-create-form .form-select:focus,
+.adminlte-client .autosur-request-create-form .form-control:focus {
+    background: #fff;
+    border-color: rgba(47, 85, 212, 0.42);
+    box-shadow: 0 0 0 0.2rem rgba(47, 85, 212, 0.08);
+}
+
+.adminlte-admin .autosur-request-create-help,
+.adminlte-client .autosur-request-create-help {
+    color: var(--autosur-muted);
+    font-size: 0.88rem;
+    line-height: 1.5;
+}
+
+.adminlte-admin .autosur-request-create-preview,
+.adminlte-client .autosur-request-create-preview {
+    display: grid;
+    gap: 1rem;
+}
+
+.adminlte-admin .autosur-request-create-steps,
+.adminlte-client .autosur-request-create-steps {
+    color: var(--autosur-ink-soft);
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding-left: 1.2rem;
+}
+
+.adminlte-admin .autosur-request-create-steps li,
+.adminlte-client .autosur-request-create-steps li {
+    line-height: 1.55;
+}
+
+.adminlte-admin .autosur-request-mini-grid,
+.adminlte-client .autosur-request-mini-grid {
+    display: grid;
+    gap: 0.85rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.adminlte-admin .autosur-request-mini-item,
+.adminlte-client .autosur-request-mini-item {
+    background: rgba(248, 250, 255, 0.92);
+    border: 1px solid rgba(220, 228, 243, 0.95);
+    border-radius: 0.95rem;
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.85rem 0.95rem;
+}
+
+.adminlte-admin .autosur-request-mini-label,
+.adminlte-client .autosur-request-mini-label {
+    color: var(--autosur-muted);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.adminlte-admin .autosur-request-mini-value,
+.adminlte-client .autosur-request-mini-value {
+    color: var(--autosur-ink);
+    font-size: 1.35rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.adminlte-admin .autosur-request-mini-list,
+.adminlte-client .autosur-request-mini-list {
+    display: grid;
+    gap: 0.85rem;
+}
+
+.adminlte-admin .autosur-request-mini-row,
+.adminlte-client .autosur-request-mini-row {
+    align-items: center;
+    border-top: 1px solid rgba(220, 228, 243, 0.92);
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-top: 0.85rem;
+}
+
+.adminlte-admin .autosur-request-mini-row:first-child,
+.adminlte-client .autosur-request-mini-row:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.adminlte-admin .autosur-small-box {
+    border-radius: 1rem;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+    overflow: hidden;
+}
+
+.adminlte-admin .autosur-small-box .inner {
+    padding: 1.25rem 1.25rem 0.35rem;
+}
+
+.adminlte-admin .autosur-small-box .inner h3 {
+    font-size: 2rem;
+    font-weight: 800;
+    margin-bottom: 0.35rem;
+}
+
+.adminlte-admin .autosur-small-box .inner p {
+    font-size: 0.92rem;
+    font-weight: 600;
+    margin-bottom: 0;
+}
+
+.adminlte-admin .autosur-small-box .small-box-icon {
+    font-size: 2.45rem;
+    inset-inline-end: 1rem;
+    top: 0.7rem;
+}
+
+.adminlte-admin .autosur-small-box .small-box-footer {
+    background-color: rgba(255, 255, 255, 0.12);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.adminlte-client .autosur-small-box {
+    border-radius: 1rem;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+    overflow: hidden;
+}
+
+.adminlte-client .autosur-small-box .inner {
+    padding: 1.15rem 1.15rem 0.35rem;
+}
+
+.adminlte-client .autosur-small-box .inner h3 {
+    font-size: 1.85rem;
+    font-weight: 800;
+    margin-bottom: 0.35rem;
+}
+
+.adminlte-client .autosur-small-box .inner p {
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 0;
+}
+
+.adminlte-client .autosur-small-box .small-box-icon {
+    font-size: 2.25rem;
+    inset-inline-end: 1rem;
+    top: 0.7rem;
+}
+
+.adminlte-client .autosur-small-box .small-box-footer {
+    background-color: rgba(255, 255, 255, 0.12);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.adminlte-admin .autosur-info-box {
+    border: 1px solid var(--autosur-line);
+    border-radius: 1rem;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+    min-height: 100%;
+}
+
+.adminlte-admin .autosur-info-box .info-box-icon {
+    border-radius: 1rem 0 0 1rem;
+}
+
+.adminlte-admin .autosur-info-box .info-box-number {
+    font-size: 1.45rem;
+    font-weight: 800;
+}
+
+.adminlte-client .autosur-info-box {
+    border: 1px solid var(--autosur-line);
+    border-radius: 1rem;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+    min-height: 100%;
+}
+
+.adminlte-client .autosur-info-box .info-box-icon {
+    border-radius: 1rem 0 0 1rem;
+}
+
+.adminlte-client .autosur-info-box .info-box-number {
+    font-size: 1.35rem;
+    font-weight: 800;
+}
+
+.adminlte-admin .autosur-effective-card,
+.adminlte-client .autosur-effective-card {
+    background: linear-gradient(180deg, rgba(47, 85, 212, 0.08) 0%, rgba(47, 85, 212, 0.03) 100%);
+    border: 1px solid rgba(47, 85, 212, 0.12);
+    border-radius: 1rem;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.05);
+}
+
+.adminlte-admin .autosur-effective-card .card-body,
+.adminlte-client .autosur-effective-card .card-body {
+    padding: 1.3rem 1.35rem;
+}
+
+.adminlte-admin .autosur-effective-card__icon,
+.adminlte-client .autosur-effective-card__icon {
+    width: 3rem;
+    height: 3rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 0.95rem;
+    background: rgba(47, 85, 212, 0.14);
+    color: var(--autosur-primary);
+    font-size: 1.25rem;
+}
+
+.adminlte-admin .autosur-effective-card__eyebrow,
+.adminlte-client .autosur-effective-card__eyebrow {
+    color: var(--autosur-primary);
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.adminlte-admin .autosur-effective-card__copy,
+.adminlte-client .autosur-effective-card__copy {
+    color: var(--autosur-muted);
+    font-size: 0.96rem;
+    line-height: 1.55;
+    max-width: 30ch;
+}
+
+.adminlte-admin .autosur-list-stat .list-group-item {
+    border-inline: 0;
+    padding: 0.9rem 1.1rem;
+}
+
+.adminlte-admin .autosur-admin-pills .nav-link {
+    border-radius: 0.85rem;
+    color: var(--autosur-muted);
+    font-weight: 600;
+    padding-inline: 1rem;
+}
+
+.adminlte-admin .autosur-admin-pills .nav-link.active {
+    background: linear-gradient(135deg, var(--autosur-blue) 0%, var(--autosur-blue-deep) 100%);
+    box-shadow: 0 10px 20px rgba(47, 85, 212, 0.18);
+    color: #fff;
+}
+
+.adminlte-admin .box-profile .admin-avatar {
+    display: inline-flex;
+}
+
+.adminlte-admin .box-profile .profile-username {
+    font-weight: 700;
+}
+
+.adminlte-admin .table-card .table > :not(caption) > * > * {
+    padding: 0.85rem 1rem;
+    vertical-align: middle;
+}
+
+.adminlte-admin .table-card .table tbody tr:hover {
+    background-color: rgba(47, 85, 212, 0.04);
+}
+
+.adminlte-admin .quick-action {
+    border: 1px dashed var(--autosur-line);
+    border-radius: 1rem;
+    color: #374151;
+    transition: all 0.18s ease-in-out;
+}
+
+.adminlte-admin .quick-action:hover {
+    border-color: rgba(242, 109, 74, 0.45);
+    background-color: rgba(242, 109, 74, 0.08);
+    color: var(--autosur-coral-deep);
+}
+
+.adminlte-admin .admin-avatar {
+    align-items: center;
+    border-radius: 0.8rem;
+    color: #fff;
+    display: inline-flex;
+    font-size: 0.78rem;
+    font-weight: 700;
+    height: 2.35rem;
+    justify-content: center;
+    width: 2.35rem;
+}
+
+.adminlte-admin .admin-avatar.avatar-admin {
+    background: linear-gradient(135deg, #4267e1 0%, var(--autosur-blue) 100%);
+}
+
+.adminlte-admin .admin-avatar.avatar-prestataire {
+    background: linear-gradient(135deg, #f58a68 0%, var(--autosur-coral) 100%);
+}
+
+.adminlte-admin .admin-avatar.avatar-collaborateur {
+    background: linear-gradient(135deg, var(--autosur-ink-soft) 0%, #324968 100%);
+}
+
+.adminlte-admin .admin-avatar.avatar-partner {
+    background: linear-gradient(135deg, var(--autosur-coral) 0%, var(--autosur-blue) 100%);
+}
+
+.adminlte-admin .admin-avatar.avatar-client {
+    background: linear-gradient(135deg, #7c8aa5 0%, #51617d 100%);
+}
+
+.adminlte-admin .page-tools {
+    gap: 0.5rem;
+}
+
+body.libertas-auth-page {
+    background: #fff;
+    font-family: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    min-height: 100vh;
+    margin: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 0;
+}
+
+.libertas-auth-shell {
+    align-items: stretch;
+    display: flex;
+    justify-content: center;
+    margin: 0;
+    max-width: 100%;
+    min-height: 100vh;
+    width: 100%;
+}
+
+.libertas-auth-shell-centered {
+    justify-content: center;
+}
+
+.libertas-auth-shell-with-showcase {
+    align-items: stretch;
+    display: grid;
+    gap: 0;
+    grid-template-columns: 50% 50%;
+    justify-content: unset;
+}
+
+.libertas-auth-primary {
+    background: #fff;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    max-width: none;
+    overflow: visible;
+    padding: 1.5rem;
+    width: 100%;
+}
+
+.libertas-auth-showcase {
+    display: flex;
+    min-width: 0;
+}
+
+.libertas-auth-primary .login-box {
+    align-content: stretch;
+    display: grid;
+    gap: 1.25rem;
+    grid-template-rows: auto 1fr auto;
+    margin: auto; /* Centers perfectly horizontally and vertically */
+    max-width: 400px;
+    width: 100%;
+}
+
+.libertas-auth-primary .libertas-auth-box-md {
+    max-width: 460px;
+}
+
+.libertas-auth-primary .login-logo {
+    margin-bottom: 0 !important;
+    text-align: center;
+}
+
+.libertas-auth-primary .login-logo a {
+    justify-content: center;
+}
+
+.libertas-auth-primary .libertas-auth-tagline {
+    text-align: center;
+}
+
+.libertas-auth-form-intro {
+    text-align: center;
+}
+
+.libertas-auth-form-intro h1 {
+    color: var(--autosur-ink);
+    font-size: 1.45rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    margin: 0 0 0.35rem;
+}
+
+.libertas-auth-form-intro p {
+    color: var(--autosur-muted);
+    font-size: 0.95rem;
+    line-height: 1.7;
+    margin: 0 auto;
+    max-width: 440px;
+}
+
+.libertas-auth-page .login-box,
+.libertas-auth-page .register-box {
+    margin: 0 auto;
+    width: 100%;
+}
+
+.libertas-auth-page .login-logo a,
+.libertas-auth-page .register-logo a {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.85rem;
+}
+
+.libertas-auth-logo-image {
+    display: block;
+    height: auto;
+    margin: 0 auto;
+    max-width: min(100%, 16rem);
+    width: 12.5rem;
+}
+
+.libertas-auth-tagline {
+    color: var(--autosur-muted);
+    font-size: 0.9rem;
+    margin-top: 0.65rem;
+}
+
+.libertas-auth-page-subtitle {
+    font-size: 0.98rem;
+    line-height: 1.65;
+}
+
+.libertas-auth-card {
+    border: 1px solid var(--autosur-line);
+    border-radius: 1rem;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.05);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.libertas-auth-card .card-header + .login-card-body {
+    padding-top: 1rem;
+}
+
+.libertas-auth-card .login-card-body {
+    background-color: rgba(255, 255, 255, 0.96);
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.libertas-auth-shell-with-showcase .libertas-auth-card {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    flex: 1 1 auto;
+}
+
+.libertas-auth-shell-with-showcase .libertas-auth-card .card-header {
+    padding: 0 !important;
+    text-align: left !important;
+}
+
+.libertas-auth-shell-with-showcase .libertas-auth-card .login-card-body {
+    background: transparent;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    padding: 0 !important;
+}
+
+.libertas-auth-form {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 1.25rem;
+    margin-top: 1.5rem;
+}
+
+.libertas-auth-form-fields {
+    display: grid;
+    gap: 1rem;
+}
+
+.libertas-auth-form-fields .mb-3 {
+    margin-bottom: 0 !important;
+}
+
+.libertas-auth-form-actions {
+    margin-top: 0;
+    padding-top: 0.25rem;
+}
+
+.libertas-auth-verify-intro {
+    margin-bottom: 1.2rem;
+}
+
+.libertas-auth-verify-icon {
+    align-items: center;
+    background: linear-gradient(135deg, rgba(47, 85, 212, 0.12) 0%, rgba(242, 109, 74, 0.12) 100%);
+    border: 1px solid rgba(47, 85, 212, 0.14);
+    border-radius: 1rem;
+    color: var(--autosur-blue);
+    display: inline-flex;
+    font-size: 1.35rem;
+    height: 3.35rem;
+    justify-content: center;
+    margin: 0 auto 1rem;
+    width: 3.35rem;
+}
+
+.libertas-auth-verify-alert {
+    align-items: center;
+    background: rgba(34, 197, 94, 0.12);
+    border-radius: 0.95rem;
+    color: #15803d;
+    display: flex;
+    font-size: 0.94rem;
+    font-weight: 600;
+    padding: 0.85rem 1rem;
+}
+
+.libertas-auth-verify-panel {
+    background: linear-gradient(180deg, rgba(238, 242, 255, 0.52) 0%, rgba(255, 255, 255, 0.94) 100%);
+    border: 1px solid rgba(220, 228, 243, 0.92);
+    border-radius: 1rem;
+    padding: 1.15rem;
+}
+
+.libertas-auth-verify-panel-copy {
+    text-align: center;
+}
+
+.libertas-auth-verify-panel-copy h2 {
+    color: var(--autosur-ink);
+    font-size: 1.02rem;
+    font-weight: 700;
+    margin: 0 0 0.35rem;
+}
+
+.libertas-auth-verify-panel-copy p {
+    color: var(--autosur-muted);
+    font-size: 0.92rem;
+    line-height: 1.65;
+    margin: 0 0 1rem;
+}
+
+.libertas-auth-verify-actions {
+    margin: 0;
+}
+
+.libertas-auth-secondary-action {
+    border-radius: 0.85rem;
+    font-weight: 700;
+    padding-block: 0.65rem;
+}
+
+.libertas-auth-shell-with-showcase .libertas-auth-page-subtitle {
+    max-width: 440px;
+}
+
+.libertas-auth-box-sm .login-card-body {
+    padding: 1.75rem 1.85rem;
+}
+
+.libertas-auth-box-sm .card-header {
+    padding-top: 1.15rem !important;
+}
+
+.libertas-auth-input-group .input-group-text {
+    background-color: var(--autosur-surface-soft);
+    border-right: 0;
+    color: var(--autosur-muted);
+}
+
+.libertas-auth-input-group .form-control {
+    border-left: 0;
+    box-shadow: none;
+    min-height: calc(2.95rem + 2px);
+}
+
+.libertas-auth-input-group .form-control:focus {
+    box-shadow: none;
+}
+
+.libertas-auth-input-group:focus-within {
+    border-radius: 0.85rem;
+    box-shadow: 0 0 0 0.2rem rgba(47, 85, 212, 0.14);
+}
+
+.libertas-auth-input-group:focus-within .input-group-text,
+.libertas-auth-input-group:focus-within .form-control {
+    border-color: rgba(47, 85, 212, 0.32);
+}
+
+.libertas-auth-submit {
+    background: linear-gradient(135deg, #4267e1 0%, var(--autosur-blue) 100%);
+    border: 0;
+    border-radius: 0.85rem;
+    box-shadow: 0 14px 28px rgba(47, 85, 212, 0.22);
+    font-weight: 700;
+    padding-block: 0.65rem;
+}
+
+.libertas-auth-submit:hover,
+.libertas-auth-submit:focus {
+    background: linear-gradient(135deg, var(--autosur-blue) 0%, var(--autosur-blue-deep) 100%);
+}
+
+.libertas-auth-register-box {
+    gap: 1rem;
+}
+
+.libertas-auth-shell-register {
+    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+}
+
+.libertas-auth-shell-register .libertas-auth-primary,
+.libertas-auth-shell-register .libertas-auth-showcase-card {
+    min-height: auto;
+    padding-top: 1.6rem;
+    padding-bottom: 1.6rem;
+}
+
+.libertas-auth-shell-with-showcase .libertas-auth-register-box {
+    max-width: 460px;
+    gap: 0.8rem;
+}
+
+.libertas-auth-shell-with-showcase .libertas-auth-register-intro {
+    text-align: left;
+}
+
+.libertas-auth-shell-register .libertas-auth-logo-image {
+    width: 10.5rem;
+}
+
+.libertas-auth-shell-register .libertas-auth-tagline {
+    font-size: 0.82rem;
+    margin-top: 0.4rem;
+}
+
+.libertas-auth-shell-register .libertas-auth-form-intro h1 {
+    font-size: 1.32rem;
+    margin-bottom: 0.25rem;
+}
+
+.libertas-auth-shell-register .libertas-auth-form-intro p {
+    font-size: 0.9rem;
+    line-height: 1.55;
+    max-width: 28rem;
+}
+
+.libertas-auth-register-plan {
+    align-items: center;
+    background: rgba(47, 85, 212, 0.08);
+    border-radius: 999px;
+    color: var(--autosur-blue);
+    display: inline-flex;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.55rem;
+    padding: 0.38rem 0.72rem;
+    text-transform: uppercase;
+}
+
+.libertas-auth-register-form {
+    gap: 1rem;
+    margin-top: 0.55rem;
+}
+
+.libertas-auth-register-fields .form-control {
+    background: rgba(246, 247, 251, 0.72);
+    border: 1px solid rgba(202, 214, 236, 0.96);
+    border-radius: 0.95rem;
+    box-shadow: none;
+    min-height: 2.9rem;
+    padding: 0.82rem 0.95rem;
+}
+
+.libertas-auth-register-fields .form-control:focus {
+    background: #fff;
+    border-color: rgba(47, 85, 212, 0.45);
+    box-shadow: 0 0 0 0.2rem rgba(47, 85, 212, 0.08);
+}
+
+.libertas-auth-register-fields .row {
+    --bs-gutter-x: 0.85rem;
+}
+
+.libertas-auth-register-showcase {
+    background:
+        radial-gradient(circle at top left, rgba(255, 255, 255, 0.12), transparent 18%),
+        linear-gradient(145deg, #2747ad 0%, #2f55d4 58%, #325ad8 100%);
+    gap: 1.15rem;
+}
+
+.libertas-auth-register-benefits {
+    display: grid;
+    gap: 0.55rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    position: relative;
+    z-index: 1;
+}
+
+.libertas-auth-register-benefits li {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 0.9rem;
+    padding: 0.7rem 0.85rem;
+}
+
+.libertas-auth-register-benefits strong {
+    color: #fff;
+    font-size: 0.95rem;
+    display: block;
+    margin-bottom: 0.12rem;
+}
+
+.libertas-auth-register-benefits span {
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 0.87rem;
+    line-height: 1.45;
+}
+
+.libertas-auth-register-password-note {
+    color: var(--autosur-muted);
+    font-size: 0.88rem;
+    line-height: 1.45;
+    margin: -0.15rem 0 0;
+}
+
+@media (min-width: 992px) {
+    .libertas-auth-shell-register {
+        height: 100dvh;
+        min-height: 100dvh;
+        overflow: hidden;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-primary,
+    .libertas-auth-shell-register .libertas-auth-showcase-card {
+        min-height: 100dvh;
+        padding-top: 1rem;
+        padding-bottom: 1rem;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-primary {
+        padding-left: 1.1rem;
+        padding-right: 1.1rem;
+    }
+
+    .libertas-auth-shell-register .login-box {
+        gap: 0.75rem;
+        max-width: 436px;
+    }
+
+    .libertas-auth-shell-with-showcase .libertas-auth-register-box {
+        gap: 0.65rem;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-card > .py-2 {
+        padding-top: 0.1rem !important;
+        padding-bottom: 0 !important;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-logo-image {
+        width: 9.35rem;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-tagline {
+        font-size: 0.76rem;
+        margin-top: 0.3rem;
+    }
+
+    .libertas-auth-register-plan {
+        font-size: 0.75rem;
+        margin-bottom: 0.45rem;
+        padding: 0.34rem 0.68rem;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-form-intro h1 {
+        font-size: 1.22rem;
+        line-height: 1.14;
+        margin-bottom: 0.2rem;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-form-intro p {
+        font-size: 0.85rem;
+        line-height: 1.45;
+        margin-bottom: 0;
+    }
+
+    .libertas-auth-register-form {
+        gap: 0.75rem;
+        margin-top: 0.3rem;
+    }
+
+    .libertas-auth-register-fields .mb-3 {
+        margin-bottom: 0.68rem !important;
+    }
+
+    .libertas-auth-register-fields .form-label {
+        font-size: 0.82rem;
+        margin-bottom: 0.28rem;
+    }
+
+    .libertas-auth-register-fields .row {
+        --bs-gutter-x: 0.75rem;
+    }
+
+    .libertas-auth-register-fields .form-control {
+        border-radius: 0.86rem;
+        min-height: 2.7rem;
+        padding: 0.74rem 0.9rem;
+    }
+
+    .libertas-auth-register-password-note {
+        font-size: 0.8rem;
+        line-height: 1.35;
+        margin-top: -0.05rem;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-submit {
+        min-height: 2.95rem;
+        padding-bottom: 0.8rem;
+        padding-top: 0.8rem;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-form-actions .small {
+        margin-top: 0.85rem !important;
+    }
+
+    .libertas-auth-shell-register .text-center.text-muted.small.mt-3.mb-0 {
+        font-size: 0.74rem;
+        margin-top: 0.55rem !important;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-showcase-card {
+        gap: 1.1rem;
+        padding: 1.55rem 7%;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-showcase-kicker {
+        margin-bottom: 0.8rem;
+        padding: 0.38rem 0.72rem;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-showcase-title {
+        font-size: clamp(1.45rem, 2.15vw, 1.95rem);
+        margin-bottom: 0.55rem;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-showcase-text {
+        font-size: 0.9rem;
+        line-height: 1.55;
+    }
+
+    .libertas-auth-register-benefits {
+        gap: 0.48rem;
+    }
+
+    .libertas-auth-register-benefits li {
+        border-radius: 0.82rem;
+        padding: 0.62rem 0.8rem;
+    }
+
+    .libertas-auth-register-benefits strong {
+        font-size: 0.92rem;
+        margin-bottom: 0.08rem;
+    }
+
+    .libertas-auth-register-benefits span {
+        font-size: 0.83rem;
+        line-height: 1.38;
+    }
+}
+
+.libertas-auth-page .form-check-input:checked {
+    background-color: var(--autosur-blue);
+    border-color: var(--autosur-blue);
+}
+
+.libertas-auth-box-sm .form-check-label,
+.libertas-auth-box-sm a.small,
+.libertas-auth-box-sm p.small {
+    font-size: 0.92rem;
+}
+
+.libertas-auth-showcase-card {
+    background:
+        radial-gradient(circle at top left, rgba(255, 255, 255, 0.15), transparent 18%),
+        radial-gradient(circle at 82% 16%, rgba(242, 109, 74, 0.3), transparent 16%),
+        radial-gradient(circle at bottom right, rgba(255, 255, 255, 0.12), transparent 22%),
+        linear-gradient(135deg, #2546bc 0%, #2f55d4 56%, #365fdc 100%);
+    border-radius: 0;
+    color: #fff;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2rem;
+    min-height: 100vh;
+    justify-content: center;
+    overflow: hidden;
+    padding: 2rem 8%;
+    position: relative;
+}
+
+.libertas-auth-showcase-dashboard {
+    display: flex;
+    justify-content: center;
+    min-height: 0;
+}
+
+.libertas-auth-showcase-dashboard img {
+    max-height: 45vh;
+    width: auto;
+    object-fit: contain;
+}
+
+.libertas-auth-showcase-card::before,
+.libertas-auth-showcase-card::after {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    content: "";
+    position: absolute;
+}
+
+.libertas-auth-showcase-card::before {
+    height: 220px;
+    left: -80px;
+    top: -70px;
+    width: 220px;
+}
+
+.libertas-auth-showcase-card::after {
+    bottom: -120px;
+    height: 280px;
+    right: -60px;
+    width: 280px;
+}
+
+.libertas-auth-showcase-copy {
+    max-width: 520px;
+    position: relative;
+    z-index: 1;
+}
+
+.libertas-auth-showcase-kicker {
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    margin-bottom: 1.15rem;
+    padding: 0.45rem 0.8rem;
+    text-transform: uppercase;
+}
+
+.libertas-auth-showcase-title {
+    font-size: clamp(1.5rem, 2.5vw, 2.15rem);
+    font-weight: 700;
+    letter-spacing: -0.05em;
+    line-height: 1.15;
+    margin-bottom: 0.85rem;
+    max-width: 520px;
+}
+
+.libertas-auth-showcase-text {
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 0.95rem;
+    line-height: 1.65;
+    margin-bottom: 0;
+    max-width: 560px;
+}
+
+.libertas-auth-showcase-dashboard {
+    min-height: 240px;
+    position: relative;
+}
+
+.libertas-auth-mockup {
+    background: rgba(255, 255, 255, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 1.35rem;
+    box-shadow: 0 28px 55px rgba(18, 41, 110, 0.2);
+    color: #0f172a;
+}
+
+.libertas-auth-mockup-main {
+    max-width: 560px;
+    padding: 1.5rem;
+}
+
+.libertas-auth-mockup-header {
+    align-items: center;
+    display: flex;
+    font-size: 0.92rem;
+    font-weight: 700;
+    justify-content: space-between;
+    margin-bottom: 1.35rem;
+}
+
+.libertas-auth-mockup-pill {
+    background: rgba(242, 109, 74, 0.12);
+    border-radius: 999px;
+    color: var(--autosur-coral-deep);
+    font-size: 0.75rem;
+    padding: 0.35rem 0.65rem;
+}
+
+.libertas-auth-mockup-bars {
+    align-items: end;
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    height: 120px;
+    margin-bottom: 1.25rem;
+}
+
+.libertas-auth-mockup-bars span {
+    background: linear-gradient(180deg, rgba(47, 85, 212, 0.22) 0%, rgba(47, 85, 212, 0.95) 100%);
+    border-radius: 999px 999px 0.8rem 0.8rem;
+    display: block;
+    height: var(--bar-height);
+    position: relative;
+}
+
+.libertas-auth-mockup-bars span::after {
+    background: rgba(15, 23, 42, 0.05);
+    border-radius: 999px 999px 0.8rem 0.8rem;
+    content: "";
+    inset: 0 0 auto 0;
+    position: absolute;
+}
+
+.libertas-auth-mockup-list {
+    display: grid;
+    gap: 0.85rem;
+}
+
+.libertas-auth-mockup-list div {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+}
+
+.libertas-auth-mockup-list strong {
+    font-size: 0.95rem;
+}
+
+.libertas-auth-mockup-list span {
+    color: #64748b;
+    font-size: 0.86rem;
+}
+
+.libertas-auth-verify-showcase-list {
+    display: grid;
+    gap: 0.95rem;
+}
+
+.libertas-auth-verify-showcase-list div {
+    align-items: center;
+    border: 1px solid rgba(220, 228, 243, 0.92);
+    border-radius: 1rem;
+    display: flex;
+    gap: 0.9rem;
+    justify-content: space-between;
+    padding: 0.9rem 1rem;
+}
+
+.libertas-auth-verify-showcase-list strong {
+    color: var(--autosur-blue-deep);
+    font-size: 0.83rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.libertas-auth-verify-showcase-list span {
+    color: #4b5565;
+    display: block;
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-align: right;
+}
+
+.libertas-auth-mockup-floating {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 1rem 1.1rem;
+    position: absolute;
+    right: 1.75rem;
+    text-align: center;
+    top: 1rem;
+    width: 145px;
+}
+
+.libertas-auth-mockup-floating strong {
+    color: #111827;
+    font-size: 1.75rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.libertas-auth-mockup-floating span {
+    color: #475569;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.libertas-auth-mockup-floating-secondary {
+    bottom: -0.25rem;
+    left: 60%;
+    right: auto;
+    top: auto;
+    width: 160px;
+}
+
+.libertas-auth-mockup-chip {
+    background: linear-gradient(135deg, var(--autosur-coral) 0%, var(--autosur-blue) 100%);
+    border-radius: 999px;
+    height: 0.8rem;
+    width: 2.8rem;
+}
+
+.libertas-auth-mini-ring {
+    background:
+        conic-gradient(var(--autosur-blue) 0deg, var(--autosur-blue) 230deg, rgba(242, 109, 74, 0.18) 230deg 360deg);
+    border-radius: 999px;
+    height: 3.2rem;
+    position: relative;
+    width: 3.2rem;
+}
+
+.libertas-auth-mini-ring::after {
+    background: #fff;
+    border-radius: 999px;
+    content: "";
+    inset: 0.45rem;
+    position: absolute;
+}
+
+.adminlte-client .autosur-toolbar-card .card-body {
+    padding: 1.35rem 1.5rem;
+}
+
+.adminlte-client .autosur-toolbar-card .badge,
+.adminlte-client .content-card .badge.text-bg-light {
+    border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.adminlte-client .autosur-client-path-toolbar .card-body {
+    padding: 1.35rem 1.4rem;
+}
+
+.adminlte-client .autosur-client-path-toolbar__meta {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.adminlte-client .autosur-client-path-toolbar__meta .badge {
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.42rem 0.76rem;
+}
+
+.adminlte-client .autosur-client-path-eyebrow {
+    color: var(--autosur-muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.adminlte-client .autosur-client-path-copy {
+    color: var(--autosur-muted);
+    font-size: 0.94rem;
+    line-height: 1.55;
+}
+
+.adminlte-client .autosur-client-path-meta {
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    color: var(--autosur-muted);
+    font-size: 0.88rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+}
+
+.adminlte-admin .autosur-client-path-count,
+.adminlte-client .autosur-client-path-count {
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.42rem 0.76rem;
+}
+
+.adminlte-admin .autosur-client-path-empty,
+.adminlte-client .autosur-client-path-empty {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 14rem;
+    padding: 1.5rem 1rem;
+    text-align: center;
+}
+
+.adminlte-admin .autosur-client-path-empty__icon,
+.adminlte-client .autosur-client-path-empty__icon {
+    align-items: center;
+    background: rgba(47, 85, 212, 0.08);
+    border-radius: 1rem;
+    color: var(--autosur-primary);
+    display: inline-flex;
+    font-size: 1.35rem;
+    height: 3rem;
+    justify-content: center;
+    margin-bottom: 1rem;
+    width: 3rem;
+}
+
+.adminlte-admin .autosur-client-path-empty__copy,
+.adminlte-client .autosur-client-path-empty__copy {
+    color: var(--autosur-muted);
+    margin: 0 auto;
+    max-width: 34rem;
+}
+
+.adminlte-admin .autosur-activation-banner,
+.adminlte-client .autosur-activation-banner {
+    background:
+        radial-gradient(circle at top right, rgba(37, 99, 235, 0.12), transparent 32%),
+        linear-gradient(180deg, rgba(255, 251, 235, 0.98), rgba(255, 255, 255, 0.98));
+    border: 1px solid rgba(245, 158, 11, 0.16);
+    border-radius: 1.35rem;
+}
+
+.adminlte-admin .autosur-activation-banner__eyebrow,
+.adminlte-client .autosur-activation-banner__eyebrow {
+    color: #b45309;
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.adminlte-admin .autosur-activation-banner__actions,
+.adminlte-client .autosur-activation-banner__actions {
+    display: grid;
+    gap: 0.75rem;
+    min-width: min(100%, 17rem);
+}
+
+.adminlte-admin .autosur-activation-banner__chip,
+.adminlte-client .autosur-activation-banner__chip {
+    align-items: center;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 999px;
+    color: #344256;
+    display: inline-flex;
+    font-size: 0.9rem;
+    font-weight: 600;
+    gap: 0.45rem;
+    padding: 0.45rem 0.8rem;
+}
+
+.adminlte-admin .autosur-activation-banner__chip i,
+.adminlte-client .autosur-activation-banner__chip i {
+    color: #2563eb;
+}
+
+.adminlte-admin .autosur-activation-banner__feedback,
+.adminlte-client .autosur-activation-banner__feedback {
+    align-items: center;
+    color: #166534;
+    display: inline-flex;
+    font-size: 0.9rem;
+    font-weight: 600;
+    gap: 0.45rem;
+}
+
+.adminlte-admin .autosur-status-badge,
+.adminlte-client .autosur-status-badge {
+    align-items: center;
+    border: 1px solid transparent;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    display: inline-flex;
+    font-size: 0.74rem;
+    font-weight: 700;
+    gap: 0.3rem;
+    letter-spacing: 0.01em;
+    padding: 0.42rem 0.72rem;
+}
+
+.adminlte-admin .autosur-status-badge--primary,
+.adminlte-client .autosur-status-badge--primary {
+    background: rgba(47, 85, 212, 0.12);
+    border-color: rgba(47, 85, 212, 0.22);
+    color: var(--autosur-blue-deep);
+}
+
+.adminlte-admin .autosur-status-badge--secondary,
+.adminlte-client .autosur-status-badge--secondary {
+    background: rgba(102, 112, 137, 0.12);
+    border-color: rgba(102, 112, 137, 0.2);
+    color: #566074;
+}
+
+.adminlte-admin .autosur-status-badge--info,
+.adminlte-client .autosur-status-badge--info {
+    background: rgba(47, 85, 212, 0.11);
+    border-color: rgba(47, 85, 212, 0.2);
+    color: var(--autosur-blue-deep);
+}
+
+.adminlte-admin .autosur-status-badge--success,
+.adminlte-client .autosur-status-badge--success {
+    background: rgba(22, 163, 74, 0.12);
+    border-color: rgba(22, 163, 74, 0.22);
+    color: #15803d;
+}
+
+.adminlte-admin .autosur-status-badge--warning,
+.adminlte-client .autosur-status-badge--warning {
+    background: rgba(242, 109, 74, 0.14);
+    border-color: rgba(242, 109, 74, 0.24);
+    color: #c24d31;
+}
+
+.adminlte-admin .autosur-status-badge--danger,
+.adminlte-client .autosur-status-badge--danger {
+    background: rgba(220, 38, 38, 0.12);
+    border-color: rgba(220, 38, 38, 0.22);
+    color: #b91c1c;
+}
+
+.adminlte-client .content-card .card-header p {
+    margin-top: 0.25rem;
+}
+
+.adminlte-client .content-card .list-unstyled li {
+    display: flex;
+    align-items: flex-start;
+}
+
+.adminlte-client .autosur-priority-card {
+    background:
+        radial-gradient(circle at top right, rgba(255, 255, 255, 0.18), transparent 28%),
+        linear-gradient(135deg, #172554 0%, #2446b7 42%, #2f55d4 100%);
+    border-radius: 1.1rem;
+    box-shadow: 0 18px 38px rgba(36, 70, 183, 0.22);
+    overflow: hidden;
+}
+
+.adminlte-client .autosur-membership-card {
+    background:
+        radial-gradient(circle at top right, rgba(255, 255, 255, 0.16), transparent 30%),
+        linear-gradient(135deg, #0f172a 0%, #1d4ed8 58%, #3b82f6 100%);
+    border-radius: 1.1rem;
+    box-shadow: 0 20px 44px rgba(29, 78, 216, 0.24);
+}
+
+.adminlte-client .autosur-membership-card--page {
+    min-height: 100%;
+}
+
+.adminlte-client .autosur-membership-card__eyebrow,
+.adminlte-client .autosur-membership-card__panel-label {
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.adminlte-client .autosur-membership-card__summary,
+.adminlte-client .autosur-membership-card__period {
+    color: rgba(255, 255, 255, 0.84);
+    max-width: 40rem;
+}
+
+.adminlte-client .autosur-membership-card__meta {
+    display: grid;
+    gap: 0.9rem;
+}
+
+.adminlte-client .autosur-membership-card__code {
+    align-items: center;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    color: #fff;
+    display: inline-flex;
+    gap: 0.65rem;
+    padding: 0.55rem 0.85rem;
+}
+
+.adminlte-client .autosur-membership-card__code span {
+    opacity: 0.74;
+}
+
+.adminlte-client .autosur-membership-card__panel {
+    background: rgba(15, 23, 42, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 1rem;
+    height: 100%;
+    padding: 1.35rem;
+}
+
+.adminlte-client .autosur-membership-card__benefits {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.adminlte-client .autosur-membership-card__benefits li {
+    color: #fff;
+    line-height: 1.55;
+    padding-left: 1.35rem;
+    position: relative;
+}
+
+.adminlte-client .autosur-membership-card__benefits li::before {
+    background: #f8fafc;
+    border-radius: 999px;
+    content: "";
+    height: 0.45rem;
+    left: 0;
+    position: absolute;
+    top: 0.55rem;
+    width: 0.45rem;
+}
+
+.adminlte-client .autosur-membership-summary-card {
+    border: 1px solid rgba(47, 85, 212, 0.08);
+}
+
+.adminlte-client .autosur-membership-side-card {
+    border: 1px solid rgba(47, 85, 212, 0.08);
+}
+
+.adminlte-client .autosur-membership-page-benefits {
+    display: grid;
+    gap: 0.95rem;
+}
+
+.adminlte-client .autosur-membership-page-benefits li {
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    color: var(--autosur-ink-soft);
+    line-height: 1.55;
+    padding-top: 0.95rem;
+}
+
+.adminlte-client .autosur-membership-page-benefits li:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+@media (max-width: 767.98px) {
+    .adminlte-admin .autosur-section-head,
+    .adminlte-client .autosur-section-head {
+        grid-template-columns: 1fr;
+    }
+
+    .adminlte-admin .autosur-section-head .btn,
+    .adminlte-admin .autosur-section-head .badge,
+    .adminlte-client .autosur-section-head .btn,
+    .adminlte-client .autosur-section-head .badge {
+        justify-self: start;
+    }
+
+    .adminlte-admin .autosur-section-head > .btn,
+    .adminlte-admin .autosur-section-head > .badge,
+    .adminlte-admin .autosur-section-head > .btn-group,
+    .adminlte-admin .autosur-section-head > .dropdown,
+    .adminlte-admin .autosur-section-head > form,
+    .adminlte-client .autosur-section-head > .btn,
+    .adminlte-client .autosur-section-head > .badge,
+    .adminlte-client .autosur-section-head > .btn-group,
+    .adminlte-client .autosur-section-head > .dropdown,
+    .adminlte-client .autosur-section-head > form {
+        justify-self: start;
+        margin-inline-start: 0;
+    }
+
+    .adminlte-admin .autosur-request-mini-grid,
+    .adminlte-client .autosur-request-mini-grid,
+    .adminlte-admin .autosur-request-mini-row,
+    .adminlte-client .autosur-request-mini-row,
+    .adminlte-admin .autosur-request-detail-grid,
+    .adminlte-client .autosur-request-detail-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.adminlte-client .autosur-priority-copy {
+    max-width: 42rem;
+}
+
+.adminlte-client .autosur-priority-rail {
+    backdrop-filter: blur(6px);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 1rem;
+    display: grid;
+    gap: 0;
+    min-width: min(100%, 18rem);
+    overflow: hidden;
+    width: 18rem;
+}
+
+.adminlte-client .autosur-priority-rail-item {
+    align-items: center;
+    color: rgba(255, 255, 255, 0.92);
+    display: flex;
+    justify-content: space-between;
+    padding: 0.95rem 1rem;
+}
+
+.adminlte-client .autosur-priority-rail-item + .autosur-priority-rail-item {
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.adminlte-client .autosur-priority-rail-item span {
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.adminlte-client .autosur-priority-rail-item strong {
+    font-size: 1.3rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.adminlte-client .autosur-summary-strip {
+    overflow: hidden;
+}
+
+.adminlte-client .autosur-summary-link {
+    color: var(--autosur-ink-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-height: 100%;
+    padding: 1.15rem 1.2rem;
+    transition: background-color 0.18s ease-in-out;
+}
+
+.adminlte-client .autosur-summary-link:hover {
+    background: rgba(47, 85, 212, 0.04);
+}
+
+.adminlte-client .autosur-summary-link:not(.autosur-summary-link--last) {
+    border-inline-end: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+.adminlte-client .autosur-summary-eyebrow {
+    color: var(--autosur-muted);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.adminlte-client .autosur-summary-link strong {
+    color: var(--autosur-ink);
+    font-size: 1.55rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.adminlte-client .autosur-summary-link small {
+    color: var(--autosur-muted);
+    font-size: 0.84rem;
+    line-height: 1.35;
+}
+
+.adminlte-client .autosur-action-list .list-group-item {
+    border-inline: 0;
+    padding: 1rem 1.25rem;
+}
+
+.adminlte-client .autosur-side-item + .autosur-side-item {
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    padding-top: 1rem;
+}
+
+.adminlte-client .autosur-overview-list {
+    display: grid;
+    gap: 0.9rem;
+}
+
+.adminlte-client .autosur-overview-list div {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.adminlte-client .autosur-overview-list dt {
+    color: var(--autosur-muted);
+    font-size: 0.88rem;
+    font-weight: 600;
+    margin: 0;
+}
+
+.adminlte-client .autosur-overview-list dd {
+    color: var(--autosur-ink);
+    font-size: 1.05rem;
+    font-weight: 800;
+    margin: 0;
+}
+
+.adminlte-client .autosur-vehicle-card {
+    border-radius: 1rem;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.adminlte-client .autosur-vehicle-card:hover {
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.08);
+    transform: translateY(-2px);
+}
+
+.adminlte-client .autosur-vehicle-meta {
+    display: grid;
+    gap: 0.8rem;
+}
+
+.adminlte-client .autosur-vehicle-meta div {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.adminlte-client .autosur-vehicle-meta dt {
+    color: var(--autosur-muted);
+    font-size: 0.84rem;
+    font-weight: 600;
+    margin: 0;
+}
+
+.adminlte-client .autosur-vehicle-meta dd {
+    color: var(--autosur-ink);
+    font-size: 0.98rem;
+    font-weight: 800;
+    margin: 0;
+}
+
+@media (max-width: 1199.98px) {
+    .libertas-auth-shell-with-showcase {
+        gap: 2rem;
+    }
+
+    .libertas-auth-primary {
+        min-height: 480px;
+        padding: 2rem;
+    }
+
+    .libertas-auth-showcase-card {
+        min-height: 480px;
+        padding: 2rem;
+    }
+
+    .adminlte-client .autosur-priority-rail {
+        min-width: 100%;
+        width: 100%;
+    }
+}
+
+@media (max-width: 991.98px) {
+    body.libertas-auth-page {
+        height: auto;
+        overflow: visible;
+        padding: 0;
+    }
+
+    .libertas-auth-shell-with-showcase {
+        align-items: stretch;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .libertas-auth-primary {
+        min-height: auto;
+        padding: 2.25rem 1.35rem;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-showcase {
+        display: none;
+    }
+
+    .libertas-auth-showcase-card {
+        min-height: auto;
+        padding: 3rem 1.5rem;
+        gap: 2rem;
+    }
+
+    .libertas-auth-showcase-dashboard {
+        margin-top: 2rem;
+    }
+
+    .libertas-auth-mockup-main {
+        max-width: none;
+    }
+
+    .libertas-auth-mockup-floating {
+        position: static;
+        width: 100%;
+    }
+
+    .libertas-auth-showcase-dashboard {
+        display: grid;
+        gap: 1rem;
+    }
+
+    .libertas-auth-shell-with-showcase .libertas-auth-register-intro,
+    .libertas-auth-shell-register .libertas-auth-form-intro {
+        text-align: center;
+    }
+
+    .libertas-auth-shell-register {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .adminlte-client .autosur-summary-link {
+        border-inline-end: 0 !important;
+        border-top: 1px solid rgba(15, 23, 42, 0.07);
+    }
+
+    .adminlte-client .autosur-summary-strip .row > :first-child .autosur-summary-link,
+    .adminlte-client .autosur-summary-strip .row > :nth-child(2) .autosur-summary-link {
+        border-top: 0;
+    }
+
+    .adminlte-admin .autosur-request-toolbar__meta,
+    .adminlte-client .autosur-request-toolbar__meta {
+        justify-content: flex-start;
+        width: 100%;
+    }
+
+    .adminlte-admin .autosur-request-detail-grid,
+    .adminlte-client .autosur-request-detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .adminlte-admin .autosur-public-request-facts,
+    .adminlte-client .autosur-public-request-facts {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .adminlte-admin .autosur-public-request-page__head,
+    .adminlte-client .autosur-public-request-page__head {
+        align-items: start;
+        flex-direction: column;
+    }
+
+    .adminlte-admin .autosur-public-request-page__actions,
+    .adminlte-client .autosur-public-request-page__actions {
+        width: 100%;
+    }
+
+}
+
+@media (min-width: 1200px) {
+    .adminlte-admin .autosur-public-request-head,
+    .adminlte-client .autosur-public-request-head {
+        align-items: end;
+        grid-template-columns: minmax(0, 1.2fr) auto;
+    }
+
+    .adminlte-admin .autosur-public-request-grid,
+    .adminlte-client .autosur-public-request-grid {
+        grid-template-columns: minmax(0, 1.12fr) minmax(21rem, 0.88fr);
+    }
+
+    .adminlte-admin .autosur-public-request-rail,
+    .adminlte-client .autosur-public-request-rail {
+        border-left: 1px solid rgba(220, 228, 243, 0.92);
+        border-top: 0;
+    }
+}
+
+@media (max-width: 575.98px) {
+    body.libertas-auth-page {
+        padding: 0.85rem;
+    }
+
+    .libertas-auth-showcase-card {
+        border-radius: 1.5rem;
+        padding: 1.5rem;
+    }
+
+    .libertas-auth-primary {
+        border-radius: 1.5rem;
+        padding: 1.25rem 0.95rem;
+    }
+
+    .libertas-auth-primary .libertas-auth-box-md {
+        max-width: none;
+    }
+
+    .libertas-auth-form-intro h1 {
+        font-size: 1.7rem;
+    }
+
+    .libertas-auth-showcase-title {
+        font-size: 2.15rem;
+    }
+
+    .libertas-auth-showcase-text {
+        font-size: 0.95rem;
+        line-height: 1.7;
+    }
+
+    .libertas-auth-mockup-main {
+        padding: 1.15rem;
+    }
+
+    .libertas-auth-shell-register .libertas-auth-logo-image {
+        width: 9.8rem;
+    }
+
+    .libertas-auth-register-benefits li {
+        padding: 0.72rem 0.8rem;
+    }
+}

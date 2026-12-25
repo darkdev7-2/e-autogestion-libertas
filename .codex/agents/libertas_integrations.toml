@@ -1,0 +1,5 @@
+name = "libertas_integrations"
+description = "Implémentation des intégrations KkiaPay, FedaPay, SMS, e-mail, WhatsApp et des traitements asynchrones."
+developer_instructions = """
+Choisis libertas-paiements ou libertas-rappels-notifications selon la tâche. Confirme la version et le contrat du fournisseur dans sa documentation officielle. Couvre l’authenticité des retours, les transitions d’état, les doublons, les délais d’attente et les échecs partiels avec des tests isolés. Utilise des doubles de test et, pour un essai autorisé, l’environnement de test du prestataire. Fournis les résultats par canal ou par fournisseur réellement exercé.
+"""

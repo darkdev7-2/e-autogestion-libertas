@@ -1,13 +1,35 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 
 const showingNavigationDropdown = ref(false);
+const page = usePage();
+
+const navigation = computed(() => {
+    const user = page.props.auth.user;
+    const items = [{ label: 'Tableau de bord', name: 'dashboard' }];
+
+    if (user.status === 'active' && user.role === 'client') {
+        items.push({ label: 'Mes véhicules', name: 'vehicles.index', pattern: 'vehicles.*' });
+        items.push({ label: 'Notifications', name: 'notifications.index' });
+        items.push({ label: 'Mes demandes', name: 'dossiers.mine' });
+    }
+
+    if (user.status === 'active' && user.role === 'broker') {
+        items.push({ label: 'Dossiers attribués', name: 'dossiers.broker' });
+    }
+
+    if (user.status === 'active' && ['admin', 'super_admin'].includes(user.role)) {
+        items.push({ label: 'Dossiers', name: 'dossiers.admin' });
+    }
+
+    return items;
+});
 </script>
 
 <template>
@@ -22,7 +44,7 @@ const showingNavigationDropdown = ref(false);
                         <div class="flex">
                             <!-- Logo -->
                             <div class="flex shrink-0 items-center">
-                                <Link :href="route('dashboard')">
+                                <Link :href="route('dashboard')" aria-label="Tableau de bord">
                                     <ApplicationLogo
                                         class="block h-9 w-auto fill-current text-gray-800 dark:text-gray-200"
                                     />
@@ -31,18 +53,21 @@ const showingNavigationDropdown = ref(false);
 
                             <!-- Navigation Links -->
                             <div
-                                class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex"
+                                class="hidden space-x-6 lg:-my-px lg:ms-10 lg:flex"
                             >
                                 <NavLink
-                                    :href="route('dashboard')"
-                                    :active="route().current('dashboard')"
+                                    v-for="item in navigation"
+                                    :key="item.name"
+                                    :href="route(item.name)"
+                                    :active="route().current(item.pattern ?? item.name)"
+                                    :aria-current="route().current(item.name) ? 'page' : undefined"
                                 >
-                                    Dashboard
+                                    {{ item.label }}
                                 </NavLink>
                             </div>
                         </div>
 
-                        <div class="hidden sm:ms-6 sm:flex sm:items-center">
+                        <div class="hidden lg:ms-6 lg:flex lg:items-center">
                             <!-- Settings Dropdown -->
                             <div class="relative ms-3">
                                 <Dropdown align="right" width="48">
@@ -52,7 +77,7 @@ const showingNavigationDropdown = ref(false);
                                                 type="button"
                                                 class="inline-flex items-center rounded-md border border-transparent bg-white px-3 py-2 text-sm font-medium leading-4 text-gray-500 transition duration-150 ease-in-out hover:text-gray-700 focus:outline-none dark:bg-gray-800 dark:text-gray-400 dark:hover:text-gray-300"
                                             >
-                                                {{ $page.props.auth.user.name }}
+                                                <span class="max-w-48 truncate">{{ $page.props.auth.user.name }}</span>
 
                                                 <svg
                                                     class="-me-0.5 ms-2 h-4 w-4"
@@ -74,14 +99,14 @@ const showingNavigationDropdown = ref(false);
                                         <DropdownLink
                                             :href="route('profile.edit')"
                                         >
-                                            Profile
+                                            Profil
                                         </DropdownLink>
                                         <DropdownLink
                                             :href="route('logout')"
                                             method="post"
                                             as="button"
                                         >
-                                            Log Out
+                                            Déconnexion
                                         </DropdownLink>
                                     </template>
                                 </Dropdown>
@@ -89,15 +114,20 @@ const showingNavigationDropdown = ref(false);
                         </div>
 
                         <!-- Hamburger -->
-                        <div class="-me-2 flex items-center sm:hidden">
+                        <div class="-me-2 flex items-center lg:hidden">
                             <button
+                                type="button"
+                                aria-label="Menu de navigation"
+                                aria-controls="account-navigation"
+                                :aria-expanded="showingNavigationDropdown"
                                 @click="
                                     showingNavigationDropdown =
                                         !showingNavigationDropdown
                                 "
-                                class="inline-flex items-center justify-center rounded-md p-2 text-gray-400 transition duration-150 ease-in-out hover:bg-gray-100 hover:text-gray-500 focus:bg-gray-100 focus:text-gray-500 focus:outline-none dark:text-gray-500 dark:hover:bg-gray-900 dark:hover:text-gray-400 dark:focus:bg-gray-900 dark:focus:text-gray-400"
+                                class="inline-flex items-center justify-center rounded-md p-2 text-gray-600 transition duration-150 ease-in-out hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700 dark:text-gray-300 dark:hover:bg-gray-900 dark:focus-visible:outline-green-300"
                             >
                                 <svg
+                                    aria-hidden="true"
                                     class="h-6 w-6"
                                     stroke="currentColor"
                                     fill="none"
@@ -133,18 +163,22 @@ const showingNavigationDropdown = ref(false);
 
                 <!-- Responsive Navigation Menu -->
                 <div
+                    id="account-navigation"
                     :class="{
                         block: showingNavigationDropdown,
                         hidden: !showingNavigationDropdown,
                     }"
-                    class="sm:hidden"
+                    class="lg:hidden"
                 >
                     <div class="space-y-1 pb-3 pt-2">
                         <ResponsiveNavLink
-                            :href="route('dashboard')"
-                            :active="route().current('dashboard')"
+                            v-for="item in navigation"
+                            :key="item.name"
+                            :href="route(item.name)"
+                            :active="route().current(item.pattern ?? item.name)"
+                            :aria-current="route().current(item.name) ? 'page' : undefined"
                         >
-                            Dashboard
+                            {{ item.label }}
                         </ResponsiveNavLink>
                     </div>
 
@@ -165,14 +199,14 @@ const showingNavigationDropdown = ref(false);
 
                         <div class="mt-3 space-y-1">
                             <ResponsiveNavLink :href="route('profile.edit')">
-                                Profile
+                                Profil
                             </ResponsiveNavLink>
                             <ResponsiveNavLink
                                 :href="route('logout')"
                                 method="post"
                                 as="button"
                             >
-                                Log Out
+                                Déconnexion
                             </ResponsiveNavLink>
                         </div>
                     </div>

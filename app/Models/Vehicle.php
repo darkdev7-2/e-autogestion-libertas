@@ -16,12 +16,14 @@ class Vehicle extends Model
         'model',
         'registration_number',
         'insurance_expiry',
+        'tvm_due_at',
         'inspection_due_at',
         'documents_json',
     ];
 
     protected $casts = [
         'insurance_expiry' => 'date',
+        'tvm_due_at' => 'date',
         'inspection_due_at' => 'date',
         'documents_json' => 'array',
     ];

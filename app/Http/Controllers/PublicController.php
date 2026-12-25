@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Inertia\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -15,6 +16,14 @@ class PublicController extends Controller
     public function home()
     {
         return Inertia::render('Public/Home');
+    }
+
+    public function fees(): Response
+    {
+        return Inertia::render('Public/Fees', [
+            'services' => config('service_fees'),
+            'starterVehicleLimit' => config('plans.starter.vehicle_limit'),
+        ]);
     }
 
     /**

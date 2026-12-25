@@ -1,11 +1,14 @@
 <script setup>
-import { Link } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Link, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
+const page = usePage();
+const currentPath = computed(() => page.url.split(/[?#]/, 1)[0]);
 const mobileMenuOpen = ref(false);
 
 const navigation = [
     { name: 'Accueil', href: '/' },
+    { name: 'Tarifs', href: '/tarifs' },
     { name: 'Contact', href: '/contact' },
     { name: 'Aide', href: '/aide' },
 ];
@@ -14,23 +17,24 @@ const navigation = [
 <template>
     <div class="min-h-screen bg-gray-50">
         <!-- Navigation -->
-        <nav class="bg-white shadow-sm">
+        <nav aria-label="Navigation principale" class="bg-white shadow-sm">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="flex justify-between h-16">
-                    <div class="flex">
+                <div class="flex h-16 items-stretch justify-between gap-3">
+                    <div class="flex min-w-0">
                         <!-- Logo -->
-                        <Link href="/" class="flex items-center">
-                            <span class="text-2xl font-bold text-green-700">E-Auto Gestion</span>
+                        <Link href="/" class="flex items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
+                            <span class="text-lg font-bold text-green-700 sm:text-2xl">E-Auto Gestion</span>
                         </Link>
 
                         <!-- Desktop Navigation -->
-                        <div class="hidden sm:ml-10 sm:flex sm:space-x-8">
+                        <div class="ml-6 hidden gap-4 md:flex lg:ml-10 lg:gap-8">
                             <Link
                                 v-for="item in navigation"
                                 :key="item.name"
                                 :href="item.href"
-                                class="inline-flex items-center px-1 pt-1 text-sm font-medium text-gray-900 hover:text-green-700 transition"
-                                :class="{ 'border-b-2 border-green-700': $page.url === item.href }"
+                                :aria-current="currentPath === item.href ? 'page' : undefined"
+                                class="inline-flex items-center whitespace-nowrap border-b-2 px-1 text-sm font-medium transition hover:text-green-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700"
+                                :class="currentPath === item.href ? 'border-green-700 text-green-800' : 'border-transparent text-gray-900'"
                             >
                                 {{ item.name }}
                             </Link>
@@ -38,7 +42,7 @@ const navigation = [
                     </div>
 
                     <!-- Auth Links -->
-                    <div class="hidden sm:ml-6 sm:flex sm:items-center space-x-4">
+                    <div class="hidden shrink-0 items-center gap-2 md:flex lg:gap-4">
                         <Link
                             v-if="!$page.props.auth.user"
                             href="/login"
@@ -63,12 +67,16 @@ const navigation = [
                     </div>
 
                     <!-- Mobile menu button -->
-                    <div class="flex items-center sm:hidden">
+                    <div class="flex shrink-0 items-center md:hidden">
                         <button
+                            type="button"
+                            aria-label="Menu principal"
+                            aria-controls="public-mobile-navigation"
+                            :aria-expanded="mobileMenuOpen"
                             @click="mobileMenuOpen = !mobileMenuOpen"
-                            class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100"
+                            class="inline-flex h-11 w-11 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700"
                         >
-                            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <svg aria-hidden="true" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path v-if="!mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                                 <path v-else stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                             </svg>
@@ -78,13 +86,16 @@ const navigation = [
             </div>
 
             <!-- Mobile menu -->
-            <div v-show="mobileMenuOpen" class="sm:hidden">
+            <div id="public-mobile-navigation" v-show="mobileMenuOpen" class="md:hidden">
                 <div class="pt-2 pb-3 space-y-1">
                     <Link
                         v-for="item in navigation"
                         :key="item.name"
                         :href="item.href"
-                        class="block pl-3 pr-4 py-2 text-base font-medium text-gray-700 hover:bg-gray-50 hover:text-green-700"
+                        :aria-current="currentPath === item.href ? 'page' : undefined"
+                        class="block border-l-4 py-2 pl-3 pr-4 text-base font-medium hover:bg-gray-50 hover:text-green-700 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-green-700"
+                        :class="currentPath === item.href ? 'border-green-700 bg-green-50 text-green-800' : 'border-transparent text-gray-700'"
+                        @click="mobileMenuOpen = false"
                     >
                         {{ item.name }}
                     </Link>
@@ -141,6 +152,11 @@ const navigation = [
                             <li>
                                 <Link href="/" class="text-gray-400 hover:text-white text-sm transition">
                                     Accueil
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/tarifs" class="text-gray-400 hover:text-white text-sm transition">
+                                    Tarifs
                                 </Link>
                             </li>
                             <li>

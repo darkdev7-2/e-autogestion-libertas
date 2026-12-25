@@ -30,6 +30,19 @@ Application web de gestion administrative des véhicules au Bénin.
 - **SendGrid** (Email)
 - **KkiaPay / FedaPay** (Paiements)
 
+## Démo locale avec Docker
+
+Avec Docker et Compose démarrés, exécuter `sh docker/dev-up.sh` depuis le dépôt. Ouvrir [l’application locale](http://localhost:8074). La base MySQL de démonstration conserve les modifications entre deux démarrages. Le port HTTP peut être ajusté avec `AUTOSUR_PORT=8075 sh docker/dev-up.sh`.
+
+| Compte fictif | E-mail |
+| --- | --- |
+| Client avec deux véhicules | `client@autosur.test` |
+| Client qui ajoute son premier véhicule | `nouveau@autosur.test` |
+| Administrateur | `admin@autosur.test` |
+| Courtier | `courtier@autosur.test` |
+
+Mot de passe de démonstration commun **`AutosurDemo!2026`**. La démo écoute sur la boucle locale et utilise des secrets générés au démarrage, conservés dans `.docker-local/`. Pour arrêter les conteneurs, exécuter `docker compose --env-file /dev/null stop`.
+
 ## 📦 Installation
 
 ### Prérequis

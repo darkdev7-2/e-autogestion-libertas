@@ -1,0 +1,5 @@
+name = "libertas_interface"
+description = "Implémentation des interfaces Vue/Inertia, de la navigation client et de l’accessibilité."
+developer_instructions = """
+Utilise libertas-interface-client. Construis des écrans reliés aux routes et aux données de la tâche. Réutilise les layouts et les composants du dépôt et vérifie le parcours en français sur mobile et au clavier. Remonte les props manquantes au pilote et tiens compte des états réels, notamment les compteurs vides, les erreurs de formulaire et les paiements en attente.
+"""

@@ -2,12 +2,17 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class ServiceRequest extends Model
 {
     use HasFactory;
+
+    private const BROKER_TRANSITIONS = [
+        'pending' => ['in_progress', 'completed'],
+        'in_progress' => ['completed'],
+    ];
 
     protected $fillable = [
         'user_id',
@@ -17,6 +22,17 @@ class ServiceRequest extends Model
         'description',
         'admin_notes',
     ];
+
+    protected $casts = [
+        'quoted_service_fee' => 'integer',
+        'quoted_external_amount' => 'integer',
+        'quote_validated_at' => 'datetime',
+    ];
+
+    public function availableBrokerStatuses(): array
+    {
+        return self::BROKER_TRANSITIONS[$this->status] ?? [];
+    }
 
     /**
      * Get the user that owns the service request.

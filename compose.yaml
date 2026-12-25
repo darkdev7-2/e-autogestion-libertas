@@ -1,0 +1,68 @@
+name: autosur-libertas-dev
+
+services:
+  app:
+    build: .
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${AUTOSUR_PORT:-8074}:8000"
+    environment:
+      APP_NAME: E-Auto Gestion
+      APP_ENV: local
+      APP_DEBUG: "false"
+      APP_URL: http://localhost:${AUTOSUR_PORT:-8074}
+      APP_LOCALE: fr
+      APP_TIMEZONE: Africa/Porto-Novo
+      APP_KEY_FILE: /run/secrets/app_key
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: autosur
+      DB_USERNAME: autosur
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      CACHE_STORE: database
+      SESSION_DRIVER: database
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+    secrets:
+      - app_key
+      - db_password
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: autosur
+      MYSQL_USER: autosur
+      MYSQL_PASSWORD_FILE: /run/secrets/db_password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+    secrets:
+      - db_password
+      - db_root_password
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--host=127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 16
+      start_period: 15s
+
+volumes:
+  mysql-data:
+
+secrets:
+  app_key:
+    file: ./.docker-local/app-key
+  db_password:
+    file: ./.docker-local/db-password
+  db_root_password:
+    file: ./.docker-local/db-root-password

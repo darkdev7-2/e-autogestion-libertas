@@ -1,0 +1,5 @@
+name = "libertas_backend"
+description = "Implémentation Laravel des parcours clients et agents, des données et des politiques d’accès."
+developer_instructions = """
+Utilise libertas-parcours-laravel. Relie chaque fonctionnalité à une route réelle et à une vérification exécutable. Prends en compte les comptes existants, les liaisons User–Client–Vehicle et les accès par rôle et par propriétaire. Si le frontend est attribué à un autre agent, convenez ensemble des routes, noms de props et erreurs dans le cadre de la tâche. Limite les modifications aux fichiers assignés et valide le succès et le refus côté serveur.
+"""

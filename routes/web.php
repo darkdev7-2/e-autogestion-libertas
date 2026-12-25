@@ -1,10 +1,9 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicController;
-use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 /*
 |--------------------------------------------------------------------------
@@ -13,6 +12,7 @@ use Inertia\Inertia;
 */
 
 Route::get('/', [PublicController::class, 'home'])->name('home');
+Route::get('/tarifs', [PublicController::class, 'fees'])->name('fees');
 Route::get('/contact', [PublicController::class, 'contact'])->name('contact');
 Route::post('/contact', [PublicController::class, 'submitContact'])->name('contact.submit');
 Route::get('/confidentialite', [PublicController::class, 'privacy'])->name('privacy');
@@ -25,9 +25,7 @@ Route::get('/aide', [PublicController::class, 'help'])->name('help');
 |--------------------------------------------------------------------------
 */
 
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', DashboardController::class)->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -36,3 +34,6 @@ Route::middleware('auth')->group(function () {
 });
 
 require __DIR__.'/auth.php';
+require __DIR__.'/renewals.php';
+require __DIR__.'/dossiers.php';
+require __DIR__.'/vehicles.php';

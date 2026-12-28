@@ -21,14 +21,14 @@
     }">
         {{-- BLOC GAUCHE : FORMULAIRE (60%) --}}
         <div class="col-lg-7 col-xl-8">
-            <div class="card card-warning card-outline mb-4">
+            <div class="card content-card admin-form-card mb-4">
                 <div class="card-header">
                     <h3 class="card-title fw-bold">
                         <i class="bi bi-person-gear me-2"></i> {{ __('Modifier le client') }}
                     </h3>
                 </div>
                 
-                <form action="{{ route('admin.clients.update', $client) }}" method="POST">
+                <form action="{{ route('admin.clients.update', $client) }}" method="POST" data-admin-edit-form>
                     @csrf
                     @method('PUT')
                     
@@ -56,19 +56,18 @@
 
                             <div class="col-md-6">
                                 <label for="email" class="form-label fw-bold">
-                                    Email <span class="text-danger">*</span>
+                                    {{ __('client_phone.optional_email') }}
                                 </label>
                                 <input type="email" id="email" name="email" x-model="email"
-                                       required
                                        class="form-control {{ $errors->has('email') ? 'is-invalid' : '' }}">
                                 @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
 
                             <div class="col-md-6">
                                 <label for="phone" class="form-label fw-bold">
-                                    {{ __('Téléphone') }}
+                                    {{ __('Téléphone') }} <span class="text-danger">*</span>
                                 </label>
-                                <input type="text" id="phone" name="phone" x-model="phone"
+                                <input type="text" id="phone" name="phone" x-model="phone" required
                                        class="form-control {{ $errors->has('phone') ? 'is-invalid' : '' }}">
                                 @error('phone')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
@@ -102,15 +101,15 @@
                                 </select>
                                 @error('status')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 <div class="form-text mt-2">
-                                    {{ $client->hasVerifiedEmail() ? __('Compte déjà validé par email.') : __('Compte non encore validé. Utilisez l’action de validation depuis le dossier client si nécessaire.') }}
+                                    {{ $client->usesPhoneAccess() ? __($client->hasVerifiedContact() ? 'client_phone.verified' : 'client_phone.pending') : ($client->hasVerifiedEmail() ? __('Compte déjà validé par email.') : __('Compte non encore validé. Utilisez l’action de validation depuis le dossier client si nécessaire.')) }}
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="card-footer d-flex justify-content-end gap-2 bg-light">
-                        <a href="{{ route('admin.clients.show', $client) }}" class="btn btn-secondary">{{ __('Annuler') }}</a>
-                        <button type="submit" class="btn btn-warning fw-bold text-white">{{ __('Mettre à jour') }}</button>
+                    <div class="card-footer d-flex justify-content-end gap-2 bg-white">
+                        <a href="{{ $cancelUrl }}" class="btn btn-secondary">{{ __('Annuler') }}</a>
+                        <button type="submit" class="btn btn-primary fw-bold">{{ __('Mettre à jour') }}</button>
                     </div>
                 </form>
             </div>
@@ -119,12 +118,11 @@
         {{-- BLOC DROITE : APERÇU (40%) --}}
         <div class="col-lg-5 col-xl-4 d-none d-lg-block">
             <div class="position-sticky" style="top: 20px;">
-                <div class="card shadow-sm border-0" style="border-radius: 15px; overflow: hidden;">
-                    <div class="bg-primary" style="height: 100px;"></div>
+                <div class="card content-card admin-form-preview">
+                    <div class="admin-preview-band"></div>
                     <div class="card-body text-center pt-0">
-                        <div class="bg-white rounded-circle d-inline-flex align-items-center justify-content-center shadow-sm" 
-                             style="width: 80px; height: 80px; margin-top: -40px; border: 4px solid white;">
-                            <i class="bi bi-person-fill text-primary" style="font-size: 2.5rem;"></i>
+                        <div class="admin-preview-avatar" aria-hidden="true">
+                            <i class="bi bi-person-fill"></i>
                         </div>
                         
                         <div class="mt-2">
@@ -132,7 +130,7 @@
                         </div>
 
                         <h4 class="fw-bold mt-2 mb-1" x-text="name || '{{ __('Nom complet') }}'"></h4>
-                        <p class="text-muted mb-3" x-text="email || 'client@exemple.com'"></p>
+                        <p class="text-muted mb-3" x-text="email || '{{ __('Non renseigné') }}'"></p>
                         
                         <div class="d-flex flex-column gap-2 text-start mt-4 px-3">
                             <div class="d-flex align-items-center text-secondary small">

@@ -7,6 +7,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     ports:
       - "127.0.0.1:${LIBERTAS_WEB_PREVIEW_PORT:-8075}:8000"
     environment:
@@ -27,7 +29,12 @@ services:
       CACHE_STORE: database
       SESSION_DRIVER: database
       QUEUE_CONNECTION: database
-      MAIL_MAILER: array
+      MAIL_MAILER: smtp
+      MAIL_SCHEME: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_FROM_ADDRESS: contact@libertas.test
+      MAIL_FROM_NAME: AutoSûr
     secrets:
       - app_key
       - db_password
@@ -37,6 +44,11 @@ services:
       timeout: 3s
       retries: 15
       start_period: 10s
+
+  mailpit:
+    image: axllent/mailpit:v1.31.6
+    ports:
+      - "127.0.0.1:${LIBERTAS_MAIL_PREVIEW_PORT:-8079}:8025"
 
   db:
     image: mysql:8.4

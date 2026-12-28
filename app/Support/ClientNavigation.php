@@ -24,8 +24,8 @@ class ClientNavigation
                 ]),
                 $isPartner
                     ? $this->section(__('Dossiers Assignés'), [
+                        $this->item('partner.requests.index', 'partner.requests.*', __('partner_requests.title'), 'M11.25 4.5L7.5 8.25m0 0L3.75 4.5m3.75 3.75v11.25m4.5-11.25l3.75 3.75m0 0l3.75-3.75m-3.75 3.75v11.25', true, $currentRouteName),
                         $this->item('partner.documents.index', 'partner.documents.*', __('Documents & Échéances'), 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z', true, $currentRouteName),
-                        $this->item('partner.requests.index', 'partner.requests.*', __('Prestations'), 'M11.25 4.5L7.5 8.25m0 0L3.75 4.5m3.75 3.75v11.25m4.5-11.25l3.75 3.75m0 0l3.75-3.75m-3.75 3.75v11.25', true, $currentRouteName),
                         $this->item('partner.payments.index', 'partner.payments.*', __('Paiements'), 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z', true, $currentRouteName),
                     ])
                     : $this->section(__('À traiter'), [

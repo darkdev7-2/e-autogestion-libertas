@@ -1,0 +1,52 @@
+.subscription-section-title {
+    margin: 0 0 10px;
+    font-size: 1rem;
+    font-weight: 600;
+}
+.subscription-catalog {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+.subscription-plan {
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+}
+.subscription-plan-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.subscription-plan-heading h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.subscription-plan-summary {
+    margin: 12px 0 10px;
+    color: var(--admin-muted);
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+}
+.subscription-plan-trial {
+    margin-top: auto;
+    color: var(--admin-muted);
+    font-size: .8125rem;
+}
+.subscription-plan-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--admin-border);
+}
+.subscription-list-heading {
+    padding-bottom: 0;
+}
+@media (max-width: 767.98px) {
+    .subscription-catalog { grid-template-columns: minmax(0, 1fr); }
+}

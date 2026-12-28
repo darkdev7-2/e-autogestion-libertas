@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class SubscriptionController extends Controller
 {
@@ -24,11 +25,21 @@ class SubscriptionController extends Controller
     {
         $this->authorize('viewClientDashboard', User::class);
 
+        $paymentReturnState = $request->string('payment')->toString();
+        if ($paymentReturnState === 'success' || $request->has('id')) {
+            $payment = $this->paymentService->reconcileReturn(
+                $request->user(), null, $request->query('payment_reference'), $request->query('id'), 'subscription_plan_change',
+            );
+            if (in_array($payment?->status, ['failed', 'cancelled'], true)) {
+                $paymentReturnState = 'cancelled';
+            }
+        }
+
         return view('client.subscription.show', [
             'subscriptionCard' => $this->subscriptionService->buildVirtualCard($request->user()),
             'planOffers' => $this->subscriptionService->checkoutOffersForUser($request->user()),
-            'paymentMethods' => $this->paymentService->availableFedapayMethods(),
-            'paymentReturnState' => $request->string('payment')->toString(),
+            'fedapayAvailable' => $this->paymentService->fedapayCheckoutAvailable(),
+            'paymentReturnState' => $paymentReturnState,
         ]);
     }
 
@@ -43,15 +54,15 @@ class SubscriptionController extends Controller
             $result = $this->subscriptionService->beginClientCheckout(
                 $request->user(),
                 $validated['plan'],
-                $validated['payment_method'] ?? null,
                 $this->paymentService,
             );
+        } catch (ValidationException $exception) {
+            throw $exception;
         } catch (\Throwable $exception) {
             Log::error('Client subscription checkout failed.', [
                 'user_id' => $request->user()->id,
                 'plan' => $validated['plan'] ?? null,
-                'payment_method' => $validated['payment_method'] ?? null,
-                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
 
             return redirect()

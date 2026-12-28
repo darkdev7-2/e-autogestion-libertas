@@ -49,7 +49,7 @@ class Subscription extends Model
 
     public function isActive(): bool
     {
-        return in_array($this->status, ['active', 'trialing'], true)
+        return ($this->status === 'active' || $this->isTrialing())
             && ($this->ends_at === null || $this->ends_at->isFuture());
     }
 

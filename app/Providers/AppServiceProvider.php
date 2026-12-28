@@ -9,9 +9,12 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Pagination\Paginator;
 
 use App\Models\Document;
+use App\Models\NotificationLog;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Observers\GlobalObserver;
+use App\Services\CommercialAttributionService;
+use App\Services\DocumentRenewalService;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Auth\Events\Login;
@@ -42,6 +45,18 @@ class AppServiceProvider extends ServiceProvider
         User::observe(GlobalObserver::class);
         Vehicle::observe(GlobalObserver::class);
         Document::observe(GlobalObserver::class);
+
+        User::updated(function (User $user): void {
+            if ($user->role === 'client' && $user->wasChanged(['email_verified_at', 'phone_verified_at']) && $user->hasVerifiedContact()) {
+                $this->app->make(CommercialAttributionService::class)->recordActivation($user->id);
+            }
+        });
+
+        Vehicle::saved(function (Vehicle $vehicle): void {
+            if ($vehicle->user_id && ($vehicle->wasRecentlyCreated || $vehicle->wasChanged('user_id'))) {
+                $this->app->make(CommercialAttributionService::class)->recordActivation($vehicle->user_id);
+            }
+        });
 
         // Listen for Login
         Event::listen(Login::class, function ($event) {
@@ -94,17 +109,22 @@ class AppServiceProvider extends ServiceProvider
 
         // Share Notifications with Layouts
         View::composer(['layouts.admin', 'layouts.client'], function ($view) {
-            $latestNotifications = [];
-            if (auth()->check()) {
-                $query = \App\Models\NotificationLog::query();
-                if (!auth()->user()->isBackofficeUser()) {
-                    $query->where('client_id', auth()->id());
-                }
-                $latestNotifications = $query->orderBy('created_at', 'desc')
+            $user = auth()->user();
+            $latestNotifications = $user
+                ? NotificationLog::query()
+                    ->when(! $user->isBackofficeUser(), fn ($query) => $query->where('client_id', $user->id))
+                    ->latest()
                     ->take(5)
-                    ->get();
-            }
+                    ->get()
+                : collect();
+
             $view->with('latestNotifications', $latestNotifications);
+
+            if ($view->name() === 'layouts.client' && $user?->hasAppRole('client')) {
+                $documentIds = $latestNotifications->map->renewalReminderDocumentId()->filter()->unique()->values()->all();
+                $view->with('notificationRenewals', $view->getData()['expiredDocuments']
+                    ?? app(DocumentRenewalService::class)->expiredDocumentsFor($user, $documentIds)->keyBy('document.id'));
+            }
         });
 
         View::composer('layouts.admin', AdminLayoutComposer::class);

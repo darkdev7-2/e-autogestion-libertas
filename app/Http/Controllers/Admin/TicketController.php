@@ -34,7 +34,7 @@ class TicketController extends Controller
             $query->where('status', $request->status);
         }
 
-        $tickets = $query->paginate(15);
+        $tickets = $query->orderByDesc('id')->paginate(config('libertas.admin_list_per_page'));
 
         return view('admin.tickets.index', compact('tickets'));
     }
@@ -46,7 +46,10 @@ class TicketController extends Controller
     {
         $this->authorize('view', $ticket);
 
-        $ticket->loadMissing(['messages.user', 'user']);
+        $ticket->loadMissing([
+            'messages' => fn ($messages) => $messages->with('user')->oldest()->orderBy('id'),
+            'user',
+        ]);
 
         return view('admin.tickets.show', compact('ticket'));
     }
@@ -56,7 +59,7 @@ class TicketController extends Controller
         $this->authorize('reply', $ticket);
 
         try {
-            $this->ticketService->replyToTicket(
+            $message = $this->ticketService->replyToTicket(
                 $ticket,
                 $request->user(),
                 $request->validated()['message'],
@@ -66,7 +69,8 @@ class TicketController extends Controller
             return back()->with('error', $exception->getMessage());
         }
 
-        return back()->with('success', __('Réponse envoyée.'));
+        return redirect()->to(route('admin.tickets.show', $ticket).'#message-'.$message->id)
+            ->with('success', __('Réponse envoyée.'));
     }
 
     public function updateStatus(UpdateTicketStatusRequest $request, Ticket $ticket): RedirectResponse

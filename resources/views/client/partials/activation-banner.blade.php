@@ -1,6 +1,6 @@
 @php
     $activationUser = auth()->user();
-    $showActivationBanner = $activationUser instanceof \App\Models\User && ! $activationUser->hasVerifiedEmail();
+    $showActivationBanner = $activationUser instanceof \App\Models\User && ! $activationUser->hasVerifiedContact();
 
     $activationContext = $showActivationBanner
         ? match (true) {

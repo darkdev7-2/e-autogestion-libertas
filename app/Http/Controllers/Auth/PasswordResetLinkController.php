@@ -17,26 +17,31 @@ class PasswordResetLinkController extends Controller
     public function create(Request $request): View
     {
         $space = $this->resolveAuthSpace($request);
+        if ($space === 'admin') {
+            return view('auth.admin-forgot-password');
+        }
+
+        if ($space === 'client') {
+            return view('auth.client-forgot-password');
+        }
 
         return view('auth.forgot-password', [
             'authSpace' => $space,
             'loginRoute' => match ($space) {
-                'admin' => 'admin.login',
                 'partner' => 'partner.login',
+                'commercial' => 'commercial.login',
                 default => 'client.login',
             },
             'submitRoute' => match ($space) {
-                'admin' => 'admin.password.email',
                 'partner' => 'partner.password.email',
+                'commercial' => 'commercial.password.email',
                 default => 'client.password.email',
             },
             'pageTitle' => match ($space) {
-                'admin' => __('Réinitialisation administrateur'),
                 'partner' => __('Réinitialisation partenaire'),
                 default => __('Mot de passe oublié ?'),
             },
             'pageIntro' => match ($space) {
-                'admin' => __('Indiquez votre adresse email professionnelle pour recevoir un lien de réinitialisation du back-office.'),
                 'partner' => __('Indiquez votre adresse email partenaire pour recevoir un lien de réinitialisation.'),
                 default => __('Indiquez votre adresse email et nous vous enverrons un lien de réinitialisation.'),
             },
@@ -70,6 +75,7 @@ class PasswordResetLinkController extends Controller
         return match ($request->route('auth_space')) {
             'admin' => 'admin',
             'partner' => 'partner',
+            'commercial' => 'commercial',
             default => 'client',
         };
     }

@@ -34,7 +34,10 @@ class ProfileController extends Controller
     {
         $this->authorize('updateProfile', $request->user());
 
-        $this->profileService->update($request->user(), $request->validated());
+        $user = $this->profileService->update($request->user(), $request->validated());
+        if ($user->wasChanged('email') && $user->hasAppRole('client')) {
+            return redirect()->route('verification.notice');
+        }
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }

@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SubmitContactRequest;
 use App\Http\Requests\StorePublicServiceRequestRequest;
+use App\Models\ServiceFee;
+use App\Services\PlanServicePricing;
 use App\Services\PublicService;
 use App\Services\PublicServiceRequestService;
+use App\Services\SubscriptionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -13,7 +16,9 @@ class PublicController extends Controller
 {
     public function __construct(
         private readonly PublicService $publicService,
-        private readonly PublicServiceRequestService $publicServiceRequestService
+        private readonly PublicServiceRequestService $publicServiceRequestService,
+        private readonly PlanServicePricing $planPricing,
+        private readonly SubscriptionService $subscriptions,
     ) {}
 
     public function home(): View
@@ -23,12 +28,12 @@ class PublicController extends Controller
 
     public function solutions(): View
     {
-        return view('public.solutions', ['focus' => null]);
+        return view('public.solutions', ['subscriptionSalesEnabled' => $this->subscriptions->salesEnabled()]);
     }
 
     public function solutionFleet(): View
     {
-        return view('public.solutions', ['focus' => 'fleet']);
+        return view('public.fleet', ['subscriptionSalesEnabled' => $this->subscriptions->salesEnabled()]);
     }
 
     public function legacySolutionFleet(): RedirectResponse
@@ -53,7 +58,17 @@ class PublicController extends Controller
 
     public function tarifs(): View
     {
-        return view('public.tarifs');
+        $serviceFees = ServiceFee::published()->get();
+        if (! $this->subscriptions->salesEnabled()) {
+            return view('public.tarifs-prestations', ['serviceFees' => $serviceFees]);
+        }
+
+        return view('public.tarifs', [
+            'serviceFees' => $serviceFees,
+            'planServiceOffers' => $this->planPricing->publicOffers(),
+            'starterVehicleCount' => config('libertas.starter_included_vehicles'),
+            'proVehicleCount' => config('libertas.pro_included_vehicles'),
+        ]);
     }
 
     public function about(): RedirectResponse
@@ -78,7 +93,7 @@ class PublicController extends Controller
 
     public function contact(): View
     {
-        return view('public.contact');
+        return view('public.contact', ['subjects' => SubmitContactRequest::SUBJECTS]);
     }
 
     public function technicalVisit(): View
@@ -88,17 +103,23 @@ class PublicController extends Controller
 
     public function submitContact(SubmitContactRequest $request): RedirectResponse
     {
-        $successMessage = __('Your message has been received. Our team will reply within 24 business hours.');
+        $successMessage = __('Merci pour votre message.');
 
         if ($this->publicService->isSpamContactSubmission($request->validated('website_url'))) {
             return back()->with('success', $successMessage);
         }
 
-        $this->publicService->handleContactSubmission([
-            'name' => $request->validated('name'),
-            'email' => $request->validated('email'),
-            'message' => $request->validated('message'),
-        ]);
+        $subject = $request->validated('subject');
+        $sent = $this->publicService->handleContactSubmission(
+            $request->safe()->only(['name', 'email', 'message']),
+            __(SubmitContactRequest::SUBJECTS[$subject] ?? 'Message du formulaire de contact'),
+        );
+
+        if (! $sent) {
+            return back()
+                ->withInput($request->safe()->only(['name', 'email', 'subject', 'message']))
+                ->with('contact_delivery_failed', true);
+        }
 
         return back()->with('success', $successMessage);
     }

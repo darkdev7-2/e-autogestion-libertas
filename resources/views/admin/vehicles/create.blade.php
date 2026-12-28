@@ -20,7 +20,7 @@
     }">
         {{-- BLOC GAUCHE : FORMULAIRE (60%) --}}
         <div class="col-lg-7 col-xl-8">
-            <div class="card card-primary card-outline mb-4">
+            <div class="card content-card admin-form-card mb-4">
                 <div class="card-header">
                     <h3 class="card-title fw-bold">
                         <i class="bi bi-car-front-fill me-2"></i> {{ __('Enregistrer un nouveau véhicule') }}
@@ -141,7 +141,7 @@
                         </div>
                     </div>
 
-                    <div class="card-footer d-flex justify-content-end gap-2 bg-light">
+                    <div class="card-footer d-flex justify-content-end gap-2 bg-white">
                         <a href="{{ route('admin.vehicles.index') }}" class="btn btn-secondary">{{ __('Annuler') }}</a>
                         <button type="submit" class="btn btn-primary fw-bold">{{ __('Enregistrer le véhicule') }}</button>
                     </div>
@@ -149,54 +149,6 @@
             </div>
         </div>
 
-        {{-- BLOC DROITE : APERÇU (40%) --}}
-        <div class="col-lg-5 col-xl-4 d-none d-lg-block">
-            <div class="position-sticky" style="top: 20px;">
-                <div class="card shadow-sm border-0 bg-dark text-white" style="border-radius: 15px; overflow: hidden; background: linear-gradient(145deg, #1f2937, #111827);">
-                    <div class="card-body p-4 relative">
-                        <!-- Décoration -->
-                        <div class="position-absolute" style="top: -20px; right: -20px; opacity: 0.1;">
-                            <i class="bi bi-car-front-fill" style="font-size: 8rem;"></i>
-                        </div>
-                        
-                        <div class="d-flex justify-content-between align-items-center mb-4">
-                            <h5 class="fw-bold mb-0 text-white-50">{{ __('Carte Véhicule') }}</h5>
-                            <span class="badge" :class="statut === 'actif' ? 'bg-success' : 'bg-secondary'" x-text="statut === 'actif' ? '{{ __('Actif') }}' : '{{ __('Archivé') }}'"></span>
-                        </div>
-
-                        <!-- Plaque d'immatriculation style Bénin (Fond bleu/blanc ou jaune) -->
-                        <div class="bg-white text-dark text-center py-2 px-3 rounded shadow-sm mb-4 border border-secondary" style="border-width: 2px !important; font-family: 'Courier New', monospace;">
-                            <h2 class="mb-0 fw-bold tracking-wider" x-text="immatriculation || 'AB-1234-BJ'"></h2>
-                        </div>
-
-                        <div class="row g-3">
-                            <div class="col-6">
-                                <p class="text-white-50 small mb-1">{{ __('Marque') }}</p>
-                                <p class="fw-bold fs-5 mb-0" x-text="make || '{{ __('Toyota') }}'"></p>
-                            </div>
-                            <div class="col-6">
-                                <p class="text-white-50 small mb-1">{{ __('Modèle') }}</p>
-                                <p class="fw-bold fs-5 mb-0" x-text="model || '{{ __('Corolla') }}'"></p>
-                            </div>
-                            <div class="col-6">
-                                <p class="text-white-50 small mb-1">{{ __('Année') }}</p>
-                                <p class="fw-bold mb-0" x-text="year || '{{ date('Y') }}'"></p>
-                            </div>
-                            <div class="col-6">
-                                <p class="text-white-50 small mb-1">{{ __('Type') }}</p>
-                                <div class="d-flex align-items-center">
-                                    <i class="bi me-2" :class="{
-                                        'bi-car-front': type_vehicule === 'auto',
-                                        'bi-bicycle': type_vehicule === 'moto',
-                                        'bi-truck': type_vehicule === 'camion'
-                                    }"></i>
-                                    <span class="fw-bold text-uppercase" x-text="type_vehicule"></span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        @include('admin.vehicles.preview')
     </div>
 @endsection

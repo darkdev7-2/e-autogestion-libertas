@@ -90,6 +90,12 @@
                 <div class="card-body">
                     <p class="text-uppercase small fw-bold text-primary mb-3">{{ __('Vue rapide') }}</p>
                     <dl class="autosur-overview-list mb-0">
+                        @if ($planUsage !== null)
+                            <div>
+                                <dt>{{ $planUsage['label'] }}</dt>
+                                <dd>{{ __(':used sur :limit véhicules actifs', $planUsage) }}</dd>
+                            </div>
+                        @endif
                         <div>
                             <dt>{{ __('Véhicules suivis') }}</dt>
                             <dd>{{ $vehicles->total() }}</dd>

@@ -9,16 +9,17 @@ class UpdateServiceRequestAssignmentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        return $this->user()?->can('assign', $this->route('serviceRequest')) === true;
     }
 
     public function rules(): array
     {
         return [
             'partner_id' => [
+                'present',
                 'nullable',
                 'integer',
-                Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', 'partner')),
+                Rule::exists('users', 'id')->where('role', 'partner')->where('status', 'active')->withoutTrashed(),
             ],
         ];
     }

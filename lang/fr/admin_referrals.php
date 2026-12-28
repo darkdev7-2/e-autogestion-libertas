@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'status_filters' => 'Filtrer les parrainages par statut',
+    'pending' => 'À valider',
+    'validated' => 'Validés',
+    'rejected' => 'Rejetés',
+    'all' => 'Tous les dossiers',
+    'referral' => 'Parrainage',
+    'registration' => 'Inscription et code',
+    'bonuses' => 'Bonus du parrain',
+    'bonus_preview' => 'Prévus à la validation',
+    'bonus_granted' => 'Bonus attribués',
+    'no_bonus' => 'Sans bonus',
+    'after_validation' => 'Attribués le :date',
+    'sponsor_unavailable' => 'Parrain indisponible',
+    'already_processed' => 'Ce parrainage a déjà été traité.',
+    'confirm_validation' => 'Valider ce parrainage et attribuer les bonus de la formule actuelle du parrain ?',
+    'confirm_rejection' => 'Rejeter ce parrainage ?',
+    'confirm_deletion' => 'Supprimer ce parrainage ?',
+    'configure_bonuses' => 'Configurer les bonus',
+    'no_pending' => 'Aucun dossier à valider pour ces filtres.',
+    'no_results' => 'Aucun parrainage ne correspond aux filtres.',
+    'empty' => 'Aucun parrainage enregistré.',
+    'results' => '{0} Aucun dossier|{1} :count dossier|[2,*] :count dossiers',
+];

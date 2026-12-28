@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'title' => 'Accéder à mon compte par téléphone',
+    'intro' => 'Pour un compte sans e-mail, saisissez le numéro enregistré pour créer ou réinitialiser votre mot de passe.',
+    'sent' => 'Si ce numéro correspond à un compte actif sans e-mail, vous recevrez un code par SMS. Il est valable 10 minutes.',
+    'send' => 'Recevoir le code par SMS',
+    'save' => 'Enregistrer mon mot de passe',
+    'ready' => 'Votre mot de passe est enregistré. Connectez-vous avec votre numéro de téléphone.',
+    'link' => 'Première connexion ou mot de passe oublié sans e-mail ?',
+    'retry' => 'Demander un nouveau code',
+    'reconnect' => 'Se déconnecter et confirmer mon numéro',
+    'optional_email' => 'E-mail facultatif',
+    'email_required' => 'Une adresse e-mail est nécessaire pour vous connecter. Contactez AutoSûr pour l’ajouter à votre dossier.',
+    'signup_email_required' => 'Indiquez votre adresse e-mail pour recevoir le lien d’activation de votre compte.',
+    'add_email' => 'Ajouter une adresse e-mail',
+    'confirm_contact' => 'Confirmer votre email ou votre numéro par SMS',
+    'change_phone' => 'Pour modifier votre numéro de connexion, contactez le support.',
+    'verified' => 'Téléphone confirmé',
+    'pending' => 'Téléphone à confirmer',
+    'invalid_phone' => 'Saisissez un numéro de téléphone valide.',
+    'invalid_or_duplicate' => 'Le téléphone est obligatoire, doit être valide et unique.',
+    'admin_help' => 'Vous pouvez enregistrer le client avec son numéro de téléphone et ajouter son e-mail plus tard.',
+    'invitation' => 'Si vous indiquez une adresse e-mail, le client recevra une invitation pour créer son mot de passe.',
+    'import' => 'L’e-mail est facultatif. Chaque client doit avoir un numéro distinct. Seuls les clients ayant une adresse e-mail recevront une invitation.',
+];

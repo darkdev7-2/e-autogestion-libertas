@@ -1,0 +1,292 @@
+.subscription-page {
+    --subscription-tint: #edf3ff;
+    --subscription-night: #142341;
+    display: grid;
+    gap: clamp(1rem, 3vw, 1.75rem);
+    overflow-wrap: anywhere;
+}
+
+.subscription-page h2,
+.subscription-page h3,
+.subscription-page p,
+.subscription-page dl,
+.subscription-page dd {
+    margin: 0;
+}
+
+.subscription-page h2,
+.subscription-page h3 {
+    color: var(--autosur-ink);
+    font-size: 1.2rem;
+    font-weight: 750;
+    line-height: 1.25;
+}
+
+.subscription-current,
+.subscription-offer,
+.subscription-referrals {
+    min-width: 0;
+    border: 1px solid var(--autosur-line);
+    border-radius: .9rem;
+    background: #fff;
+}
+
+.subscription-current {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
+}
+
+.subscription-membership,
+.subscription-included {
+    min-width: 0;
+    padding: clamp(1rem, 3.5vw, 1.75rem);
+}
+
+.subscription-membership {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: .9rem;
+    background: var(--subscription-night);
+    color: #fff;
+}
+
+.subscription-membership-label {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    color: #bdcdf1;
+    font-size: .9rem;
+    font-weight: 650;
+}
+
+.subscription-membership-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+}
+
+.subscription-membership-title h2 {
+    color: #fff;
+    font-size: clamp(1.6rem, 4vw, 2.25rem);
+    letter-spacing: -.025em;
+}
+
+.subscription-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .7rem 1.5rem;
+}
+
+.subscription-facts dt {
+    color: #bdcdf1;
+    font-size: .82rem;
+    font-weight: 600;
+}
+
+.subscription-facts dd {
+    font-weight: 650;
+}
+
+.subscription-bonus {
+    display: flex;
+    align-items: flex-start;
+    gap: .55rem;
+    padding: .625rem .75rem;
+    border: 1px solid #47639e;
+    border-radius: .55rem;
+    background: #23385f;
+    font-size: .92rem;
+}
+
+.subscription-bonus i {
+    color: #ffca93;
+}
+
+.subscription-bonus p {
+    margin-top: .2rem;
+    color: #e1e9ff;
+}
+
+.subscription-action {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: .4rem;
+    min-height: 2.75rem;
+    max-width: 100%;
+    white-space: normal;
+    font-weight: 650;
+}
+
+.subscription-action i,
+.subscription-benefits i,
+.subscription-notice > i {
+    flex: none;
+}
+
+.subscription-membership .subscription-action:focus-visible {
+    outline-color: #fff;
+}
+
+.subscription-benefits {
+    display: grid;
+    gap: .65rem;
+    margin: .875rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.subscription-benefits li {
+    display: flex;
+    align-items: baseline;
+    gap: .55rem;
+    color: var(--autosur-ink-soft);
+    line-height: 1.4;
+}
+
+.subscription-benefits i {
+    color: var(--autosur-blue-deep);
+}
+
+.subscription-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: .65rem;
+    padding: .8rem 1rem;
+    border: 1px solid var(--autosur-line);
+    border-radius: .65rem;
+    background: var(--subscription-tint);
+    color: var(--autosur-ink-soft);
+}
+
+.subscription-notice--error {
+    border-color: #f0c6cb;
+    background: #fff3f3;
+    color: #8d2736;
+}
+
+.subscription-offers {
+    display: grid;
+    gap: .85rem;
+    scroll-margin-top: 1rem;
+}
+
+.subscription-offer-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+}
+
+.subscription-offer {
+    display: flex;
+    flex-direction: column;
+    gap: .9rem;
+    padding: clamp(.95rem, 2.5vw, 1.25rem);
+}
+
+.subscription-offer--current {
+    border-color: #a5b9ed;
+    box-shadow: inset 0 3px var(--autosur-blue-deep);
+}
+
+.subscription-offer-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem .6rem;
+}
+
+.subscription-offer-indicator {
+    padding: .15rem .45rem;
+    border-radius: .375rem;
+    background: var(--subscription-tint);
+    color: var(--autosur-blue-deep);
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.subscription-offer-head .subscription-price {
+    flex-basis: 100%;
+    color: var(--autosur-ink);
+    font-size: clamp(1.15rem, 2vw, 1.35rem);
+    font-weight: 800;
+}
+
+.subscription-offer-benefits {
+    margin-top: 0;
+    padding-top: .8rem;
+    border-top: 1px solid var(--autosur-line);
+}
+
+.subscription-offer-action {
+    padding-top: .25rem;
+    margin-top: auto;
+}
+
+.subscription-offer-action form {
+    display: grid;
+    gap: .65rem;
+}
+
+.subscription-offer-action .subscription-action {
+    width: 100%;
+}
+
+.subscription-muted {
+    color: var(--autosur-muted);
+    font-size: .92rem;
+}
+
+.subscription-referrals {
+    padding: clamp(1rem, 2.5vw, 1.25rem);
+}
+
+.subscription-referrals-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+.subscription-referrals-head p {
+    margin-top: .35rem;
+}
+
+.subscription-rewards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: .65rem;
+    margin: .85rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.subscription-rewards li {
+    display: grid;
+    gap: .15rem;
+    padding: .65rem .8rem;
+    border: 1px solid var(--autosur-line);
+    border-radius: .55rem;
+    color: var(--autosur-ink);
+}
+
+.subscription-rewards span {
+    color: var(--autosur-muted);
+    font-size: .875rem;
+}
+
+@media (min-width: 768px) {
+    .subscription-current {
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    }
+}
+
+@media (min-width: 992px) {
+    .subscription-offer-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}

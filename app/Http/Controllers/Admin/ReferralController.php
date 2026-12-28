@@ -15,13 +15,19 @@ class ReferralController extends Controller
 
     public function index(Request $request): View
     {
+        $filters = array_filter($request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', 'in:pending,validated,rejected'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', ...($request->filled('date_from') ? ['after_or_equal:date_from'] : [])],
+        ]), 'filled');
+        $sponsorships = $this->referralService->paginateForAdmin($filters);
+
         return view('admin.referrals.index', [
-            'sponsorships' => $this->referralService->paginateForAdmin($request->only([
-                'search',
-                'status',
-                'date_from',
-                'date_to',
-            ])),
+            'sponsorships' => $sponsorships,
+            'filters' => $filters,
+            'statusCounts' => $this->referralService->statusCountsForAdmin($filters),
+            'rewardPreviews' => $this->referralService->pendingRewardPreviews($sponsorships),
         ]);
     }
 

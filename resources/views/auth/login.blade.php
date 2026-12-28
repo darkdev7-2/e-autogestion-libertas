@@ -1,4 +1,5 @@
 <x-guest-layout box-class="login-box libertas-auth-box-sm">
+    @isset($showcaseTitle)
     <x-slot:showcase>
         <div class="libertas-auth-showcase-card">
             <div class="libertas-auth-showcase-copy">
@@ -46,6 +47,7 @@
             </div>
         </div>
     </x-slot:showcase>
+    @endisset
 
     <div class="libertas-auth-form-intro">
         <h1>{{ $formHeading }}</h1>
@@ -98,24 +100,13 @@
                 <x-input-error class="mt-2" :messages="$errors->get('password')" />
             </div>
 
-            <div class="row align-items-center mb-0">
-                <div class="col-7">
-                    <div class="form-check">
-                        <input id="remember_me" type="checkbox" name="remember" class="form-check-input">
-                        <label for="remember_me" class="form-check-label text-muted small">
-                            {{ __('Se souvenir de moi') }}
-                        </label>
-                    </div>
+            @if (Route::has('password.request'))
+                <div class="text-end">
+                    <a href="{{ route($forgotPasswordRoute) }}" class="small text-decoration-none">
+                        {{ __('Mot de passe oublié ?') }}
+                    </a>
                 </div>
-
-                @if (Route::has('password.request'))
-                    <div class="col-5 text-end">
-                        <a href="{{ route($forgotPasswordRoute) }}" class="small text-decoration-none">
-                            {{ __('Mot de passe oublié ?') }}
-                        </a>
-                    </div>
-                @endif
-            </div>
+            @endif
         </div>
 
         <div class="libertas-auth-form-actions">

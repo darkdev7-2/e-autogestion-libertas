@@ -2,10 +2,16 @@
 
 namespace App\Services;
 
-use App\Models\Setting;
+use App\Services\Gateways\FedaPayConfiguration;
+use App\Services\Notification\MessagingConfiguration;
 
 class SettingsService
 {
+    public function __construct(
+        private readonly FedaPayConfiguration $fedapay,
+        private readonly MessagingConfiguration $messaging,
+    ) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -39,21 +45,11 @@ class SettingsService
             config('services.sendgrid.from_address'),
         ]);
 
-        $twilioReady = $this->isConfigured([
-            config('services.twilio.sid'),
-            config('services.twilio.token'),
-            config('services.twilio.from'),
-        ]);
+        $twilioReady = MessagingConfiguration::ready($this->messaging->sms());
+        $metaWhatsappReady = MessagingConfiguration::ready($this->messaging->whatsapp());
 
-        $metaWhatsappReady = $this->isConfigured([
-            config('services.meta_whatsapp.token'),
-            config('services.meta_whatsapp.phone_id'),
-        ]);
-
-        $fedapayReady = $this->isConfigured([
-            $this->settingOrConfig('payment.fedapay.secret_key', 'services.fedapay.secret_key'),
-            $this->settingOrConfig('payment.fedapay.public_key', 'services.fedapay.public_key'),
-        ]);
+        $fedapay = $this->fedapay->active();
+        $fedapayReady = $fedapay['ready'];
 
         $warnings = array_values(array_filter([
             !in_array($defaultDisk, $supportedProtectedDisks, true)
@@ -128,9 +124,8 @@ class SettingsService
             ],
             'payments' => [
                 'fedapay_ready' => $fedapayReady,
-                'fedapay_environment' => $this->normalizeFedapayEnvironment(
-                    $this->settingOrConfig('payment.fedapay.mode', 'services.fedapay.environment', 'sandbox')
-                ),
+                'fedapay_environment' => $fedapay['environment'],
+                'fedapay_enabled' => $this->fedapay->allowsCheckout($fedapay),
             ],
             'maintenance' => [
                 'deployment_mode' => $deploymentMode,
@@ -159,13 +154,4 @@ class SettingsService
         return true;
     }
 
-    private function settingOrConfig(string $settingKey, string $configKey, mixed $default = null): mixed
-    {
-        return Setting::get($settingKey, config($configKey, $default));
-    }
-
-    private function normalizeFedapayEnvironment(mixed $value): string
-    {
-        return (string) $value === 'live' ? 'live' : 'sandbox';
-    }
 }

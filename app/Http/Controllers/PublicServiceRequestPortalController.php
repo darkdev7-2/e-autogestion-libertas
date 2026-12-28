@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\StorePublicServiceRequestPaymentRequest;
 use App\Services\PaymentService;
 use App\Services\PublicServiceRequestService;
 use Illuminate\Http\RedirectResponse;
@@ -29,21 +28,19 @@ class PublicServiceRequestPortalController extends Controller
     {
         $serviceRequest = $this->publicServiceRequestService->loadGuestServiceRequestByToken($token);
 
-        abort_unless($serviceRequest->status === \App\Models\ServiceRequest::STATUS_QUOTED && $serviceRequest->amount !== null, 404);
+        abort_unless($serviceRequest->hasPayableQuote(), 404);
 
         return view('public.technical-visit-payment', [
             'serviceRequest' => $serviceRequest,
-            'paymentMethods' => $this->paymentService->availableFedapayMethods(),
+            'fedapayAvailable' => $this->paymentService->fedapayCheckoutAvailable(),
         ]);
     }
 
-    public function storePayment(StorePublicServiceRequestPaymentRequest $request, string $token): RedirectResponse
+    public function storePayment(string $token): RedirectResponse
     {
         $serviceRequest = $this->publicServiceRequestService->loadGuestServiceRequestByToken($token);
 
-        if ($serviceRequest->status !== \App\Models\ServiceRequest::STATUS_QUOTED || $serviceRequest->amount === null) {
-            abort(404);
-        }
+        abort_unless($serviceRequest->hasPayableQuote(), 404);
 
         try {
             $result = $this->paymentService->initiate(
@@ -57,14 +54,13 @@ class PublicServiceRequestPortalController extends Controller
                 currency: 'XOF',
                 metadata: [
                     'purpose' => 'public_service_request_payment',
-                    'fedapay_payment_method' => $request->validated('payment_method'),
                     'public_service_request_id' => $serviceRequest->public_service_request_id,
                 ],
             );
         } catch (\Throwable $exception) {
             Log::error('Public technical visit payment initiation failed.', [
                 'service_request_id' => $serviceRequest->id,
-                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
 
             return redirect()
@@ -76,13 +72,22 @@ class PublicServiceRequestPortalController extends Controller
         return redirect()->away($result['redirect_url']);
     }
 
-    public function success(string $token): RedirectResponse
+    public function success(\Illuminate\Http\Request $request, string $token): RedirectResponse
     {
-        $this->publicServiceRequestService->loadGuestServiceRequestByToken($token);
+        $serviceRequest = $this->publicServiceRequestService->loadGuestServiceRequestByToken($token);
+        $payment = $this->paymentService->reconcileReturn(
+            null, $serviceRequest, $request->query('payment_reference'), $request->query('id'),
+        );
+        if (in_array($payment?->status, ['failed', 'cancelled'], true)) {
+            return redirect()->route('public.technical-visit.dossier.show', $token)
+                ->with('error', __('Le paiement n’a pas abouti. Vous pouvez réessayer depuis ce dossier.'));
+        }
 
         return redirect()
             ->route('public.technical-visit.dossier.show', $token)
-            ->with('success', __('Le paiement a été lancé. Si votre règlement est validé, le dossier passera automatiquement en traitement.'));
+            ->with('success', $payment?->isPaid()
+                ? __('Le paiement est confirmé.')
+                : __('Le paiement a été lancé. Si votre règlement est validé, le dossier passera automatiquement en traitement.'));
     }
 
     public function cancelled(string $token): RedirectResponse

@@ -53,6 +53,7 @@
                     <input type="hidden" name="statut" value="{{ $vehicle->statut }}">
 
                     <div class="card-body">
+                        <x-input-error class="mb-3" :messages="$errors->get('statut')" />
                         <p class="small text-muted mb-4">
                             <code class="fw-bold">{{ strtoupper($vehicle->immatriculation) }}</code>
                             · {{ $vehicle->make }} {{ $vehicle->model }}
@@ -74,8 +75,8 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-bold">{{ __('Immatriculation') }} <span class="text-muted fw-normal">(verrouillée)</span></label>
-                                <input type="text" :value="immatriculation" readonly disabled class="form-control bg-light text-muted font-monospace">
+                                <label for="immatriculation" class="form-label fw-bold">{{ __('Immatriculation') }} <span class="text-muted fw-normal">({{ __('verrouillée') }})</span></label>
+                                <input id="immatriculation" type="text" value="{{ strtoupper($vehicle->immatriculation) }}" readonly class="form-control bg-light text-muted font-monospace">
                             </div>
 
                             <div class="col-md-6">
@@ -98,7 +99,7 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-bold">{{ __('N° châssis') }} <span class="text-muted fw-normal">(verrouillé)</span></label>
+                                <label class="form-label fw-bold">{{ __('N° châssis') }} <span class="text-muted fw-normal">({{ __('verrouillée') }})</span></label>
                                 <input type="text" value="{{ $vehicle->numero_chassis ?? '—' }}" readonly disabled class="form-control bg-light text-muted font-monospace">
                             </div>
                         </div>

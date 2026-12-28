@@ -13,7 +13,7 @@ class EnsureVerifiedForSensitiveClientActions
     {
         $user = $request->user();
 
-        if ($user instanceof User && $user->hasAppRole('client') && ! $user->hasVerifiedEmail()) {
+        if ($user instanceof User && $user->hasAppRole('client') && ! $user->hasVerifiedContact()) {
             return redirect()
                 ->route('verification.notice')
                 ->with('warning', __('Validez votre adresse email avant d’ajouter un véhicule, un document ou de payer un abonnement.'));

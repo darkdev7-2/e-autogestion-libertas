@@ -62,34 +62,39 @@ class ReminderService
         ];
     }
 
-    public function paginateForAdmin(array $filters = [], int $perPage = 20): LengthAwarePaginator
+    public function paginateForAdmin(array $filters = [], ?int $perPage = null): LengthAwarePaginator
     {
-        return $this->buildAdminQuery($filters)
+        $today = today(config('libertas.timezone_display'));
+
+        return $this->buildAdminQuery($filters, $today->toDateString())
             ->with([
                 'vehicle.user:id,name,email',
                 'document:id,vehicle_id,title,type,expiry_date',
             ])
-            ->orderBy('due_date')
+            ->orderByRaw("CASE
+                WHEN status = 'pending' AND due_date < ? THEN 0
+                WHEN status = 'failed' THEN 1
+                WHEN status IN ('pending', 'queued') THEN 2
+                ELSE 3
+            END", [$today->addDay()->toDateString()])
+            ->orderByRaw("CASE WHEN status IN ('pending', 'queued') THEN due_date END")
+            ->orderByDesc('due_date')
             ->orderByDesc('id')
-            ->paginate($perPage)
+            ->paginate($perPage ?? config('libertas.admin_list_per_page'))
             ->withQueryString();
     }
 
-    public function adminOverview(): array
+    public function adminOverview(array $filters = []): array
     {
-        $baseQuery = Reminder::query();
+        $today = today(config('libertas.timezone_display'))->toDateString();
+        $baseQuery = $this->buildAdminQuery(array_intersect_key($filters, ['search' => true, 'type' => true]), $today);
+        $pending = (clone $baseQuery)->where('status', 'pending');
 
         return [
-            'total' => (clone $baseQuery)->count(),
-            'pending' => (clone $baseQuery)
-                ->where('status', 'pending')
-                ->count(),
-            'due_today' => (clone $baseQuery)
-                ->whereDate('due_date', today())
-                ->count(),
-            'failed' => (clone $baseQuery)
-                ->where('status', 'failed')
-                ->count(),
+            'overdue' => (clone $pending)->whereDate('due_date', '<', $today)->count(),
+            'due_today' => $pending->whereDate('due_date', $today)->count(),
+            'failed' => (clone $baseQuery)->where('status', 'failed')->count(),
+            'total' => $baseQuery->count(),
         ];
     }
 
@@ -392,7 +397,7 @@ class ReminderService
         });
     }
 
-    private function buildAdminQuery(array $filters): Builder
+    private function buildAdminQuery(array $filters, string $today): Builder
     {
         $query = Reminder::query();
         $search = trim((string) ($filters['search'] ?? ''));
@@ -428,9 +433,9 @@ class ReminderService
 
         if (!empty($filters['window'])) {
             match ($filters['window']) {
-                'overdue' => $query->whereDate('due_date', '<', today()),
-                'today' => $query->whereDate('due_date', today()),
-                'upcoming' => $query->whereDate('due_date', '>', today()),
+                'overdue' => $query->whereDate('due_date', '<', $today),
+                'today' => $query->whereDate('due_date', $today),
+                'upcoming' => $query->whereDate('due_date', '>', $today),
                 default => null,
             };
         }

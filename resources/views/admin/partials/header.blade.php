@@ -13,24 +13,26 @@
             </li>
         </ul>
 
-        <form action="{{ route('search') }}" method="GET" class="d-none d-lg-flex align-items-center ms-2 me-auto" role="search">
-            <div class="input-group input-group-sm" style="width: 340px;">
-                <span class="input-group-text bg-body border-end-0">
-                    <i class="bi bi-search"></i>
-                </span>
-                <input
-                    class="form-control border-start-0"
-                    type="search"
-                    name="q"
-                    value="{{ request('q') }}"
-                    placeholder="{{ __('Recherche (nom, plaque, VIN...)') }}"
-                    aria-label="{{ __('Recherche globale') }}"
-                >
-            </div>
-        </form>
+        @if (($meta['role'] ?? null) !== 'commercial')
+            <form action="{{ route('search') }}" method="GET" class="d-none d-lg-flex align-items-center ms-2 me-auto" role="search">
+                <div class="input-group input-group-sm" style="width: 340px;">
+                    <span class="input-group-text bg-body border-end-0">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input
+                        class="form-control border-start-0"
+                        type="search"
+                        name="q"
+                        value="{{ request('q') }}"
+                        placeholder="{{ __('Recherche (nom, plaque, VIN...)') }}"
+                        aria-label="{{ __('Recherche globale') }}"
+                    >
+                </div>
+            </form>
+        @endif
 
         <ul class="navbar-nav ms-auto align-items-center gap-1">
-            <li class="nav-item d-none d-sm-block">
+            <li @class(['nav-item', 'd-none d-sm-block' => ($meta['role'] ?? null) !== 'commercial'])>
                 <div class="btn-group btn-group-sm" role="group" aria-label="{{ __('Sélecteur de langue') }}">
                     <a href="{{ route('locale.switch', 'fr') }}" class="btn {{ app()->getLocale() === 'fr' ? 'btn-primary' : 'btn-outline-secondary' }}">FR</a>
                     <a href="{{ route('locale.switch', 'en') }}" class="btn {{ app()->getLocale() === 'en' ? 'btn-primary' : 'btn-outline-secondary' }}">EN</a>
@@ -39,7 +41,7 @@
 
             @can('viewAny', \App\Models\NotificationLog::class)
                 <li class="nav-item dropdown">
-                    <a class="nav-link position-relative" data-bs-toggle="dropdown" href="#" aria-expanded="false">
+                    <a class="nav-link position-relative" data-bs-toggle="dropdown" href="#" aria-expanded="false" aria-label="{{ __('Notifications') }}">
                         <i class="bi bi-bell"></i>
                         @if($notificationCount > 0)
                             <span class="navbar-badge badge text-bg-danger">{{ $notificationCount }}</span>
@@ -52,7 +54,7 @@
                         <div class="dropdown-divider"></div>
                         @forelse(($latestNotifications ?? []) as $notification)
                             <a href="{{ route('admin.notifications.index') }}" class="dropdown-item">
-                                <div class="fw-semibold text-truncate">{{ $notification->subject }}</div>
+                                <div class="fw-semibold text-wrap">{{ $notification->displaySubject() }}</div>
                                 <div class="small text-muted text-truncate">{{ $notification->recipient_email }}</div>
                             </a>
                         @empty

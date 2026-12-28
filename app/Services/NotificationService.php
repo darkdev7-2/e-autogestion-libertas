@@ -15,6 +15,8 @@ use App\Models\Payment;
 use App\Models\Reminder;
 use App\Models\User;
 use App\Models\UserNotificationPreference;
+use App\Services\Notification\MessagingConfiguration;
+use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -24,6 +26,7 @@ class NotificationService
     public function __construct(
         private readonly NotificationPreferenceService $notificationPreferenceService,
         private readonly SubscriptionService $subscriptionService,
+        private readonly MessagingConfiguration $messaging,
     ) {}
 
     /**
@@ -63,7 +66,10 @@ class NotificationService
             return false;
         }
 
-        $this->markReminderStatus($logContext, 'queued');
+        if (! $this->markReminderStatus($logContext, 'queued')) {
+            return false;
+        }
+
         $this->dispatchDocumentReminderChannel($user, $document, $daysRemaining, $logContext, $channels, 0);
 
         return true;
@@ -85,7 +91,7 @@ class NotificationService
             'client_id'          => $user->id,
             'type_notification'  => $type,
             'recipient_email'    => $user->email ?? 'not-available',
-            'subject'            => $this->buildSubject($type, $channel),
+            'subject'            => $context['subject'] ?? NotificationLog::defaultSubject($type),
             'canal'              => $channel,
             'statut_envoi'       => $status,
             'code_erreur'        => $error,
@@ -137,13 +143,9 @@ class NotificationService
     {
         return match ($channel) {
             'email' => filled($user->email),
-            'sms' => filled($user->phone)
-                && filled(config('services.twilio.sid'))
-                && filled(config('services.twilio.token'))
-                && filled(config('services.twilio.from')),
+            'sms' => filled($user->phone) && MessagingConfiguration::ready($this->messaging->sms()),
             'whatsapp' => filled($user->phone) && (
-                (filled(config('services.meta_whatsapp.token')) && filled(config('services.meta_whatsapp.phone_id')))
-                || (
+                MessagingConfiguration::ready($this->messaging->whatsapp()) || (
                     filled(config('services.twilio.sid'))
                     && filled(config('services.twilio.token'))
                     && filled(config('services.twilio.whatsapp_from'))
@@ -210,11 +212,7 @@ class NotificationService
             ];
         }
 
-        Mail::to($user->email)->queue($mailable);
-
-        return [
-            'provider' => 'laravel_mail',
-        ];
+        return $this->deliverViaLaravel($user->email, $mailable);
     }
 
     /**
@@ -223,23 +221,7 @@ class NotificationService
      */
     public function deliverSms(User $user, string $type, array $data): array
     {
-        $response = Http::asForm()
-            ->withBasicAuth(config('services.twilio.sid'), config('services.twilio.token'))
-            ->timeout(10)
-            ->post($this->twilioMessagesEndpoint(), [
-                'To' => $this->normalizeTwilioPhone($user->phone),
-                'From' => config('services.twilio.from'),
-                'Body' => $this->buildMessageBody($type, $data),
-            ]);
-
-        if (!$response->successful()) {
-            throw new \RuntimeException('Twilio SMS échoué : ' . $response->body());
-        }
-
-        return [
-            'provider' => 'twilio_sms',
-            'provider_message_id' => $response->json('sid'),
-        ];
+        return $this->deliverManualSms((string) $user->phone, $this->buildMessageBody($type, $data));
     }
 
     /**
@@ -248,41 +230,23 @@ class NotificationService
      */
     public function deliverWhatsapp(User $user, string $type, array $data): array
     {
-        if (filled(config('services.meta_whatsapp.token')) && filled(config('services.meta_whatsapp.phone_id'))) {
-            $response = Http::withToken(config('services.meta_whatsapp.token'))
-                ->timeout(10)
-                ->post($this->metaWhatsappEndpoint(), [
-                    'messaging_product' => 'whatsapp',
-                    'recipient_type' => 'individual',
-                    'to' => $this->normalizeMetaPhone($user->phone),
-                    'type' => 'text',
-                    'text' => [
-                        'preview_url' => false,
-                        'body' => $this->buildMessageBody($type, $data),
-                    ],
-                ]);
-
-            if (!$response->successful()) {
-                throw new \RuntimeException('Meta WhatsApp échoué : ' . $response->body());
-            }
-
-            return [
-                'provider' => 'meta_whatsapp',
-                'provider_message_id' => $response->json('messages.0.id'),
-            ];
+        $message = $this->buildMessageBody($type, $data);
+        $profile = $this->messaging->whatsapp();
+        if (MessagingConfiguration::ready($profile)) {
+            return $this->sendMetaWhatsapp((string) $user->phone, $message, $profile);
         }
 
         $response = Http::asForm()
             ->withBasicAuth(config('services.twilio.sid'), config('services.twilio.token'))
             ->timeout(10)
-            ->post($this->twilioMessagesEndpoint(), [
+            ->post($this->twilioMessagesEndpoint((string) config('services.twilio.sid')), [
                 'To' => 'whatsapp:' . $this->normalizeTwilioPhone($user->phone),
                 'From' => config('services.twilio.whatsapp_from'),
-                'Body' => $this->buildMessageBody($type, $data),
+                'Body' => $message,
             ]);
 
         if (!$response->successful()) {
-            throw new \RuntimeException('Twilio WhatsApp échoué : ' . $response->body());
+            throw new \RuntimeException('Twilio WhatsApp échoué : HTTP '.$response->status());
         }
 
         return [
@@ -337,10 +301,59 @@ class NotificationService
             ];
         }
 
-        Mail::to($email)->send(new ManualNotificationMail($subject, $content));
+        return $this->deliverViaLaravel($email, new ManualNotificationMail($subject, $content));
+    }
+
+    /**
+     * @return array{provider: string, provider_message_id: string}
+     */
+    private function deliverViaLaravel(string $recipient, Mailable $mailable): array
+    {
+        $sent = Mail::to($recipient)->sendNow($mailable);
+
+        if ($sent === null) {
+            throw new \RuntimeException('Le transport e-mail n’a accepté aucun message.');
+        }
 
         return [
             'provider' => 'laravel_mail',
+            'provider_message_id' => $sent->getSymfonySentMessage()->getMessageId(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function deliverMetaWhatsapp(string $phone, string $message): array
+    {
+        return $this->sendMetaWhatsapp($phone, $message, $this->messaging->whatsapp());
+    }
+
+    private function sendMetaWhatsapp(string $phone, string $message, #[\SensitiveParameter] array $profile): array
+    {
+        if (! MessagingConfiguration::ready($profile)) {
+            throw new \RuntimeException('Configuration WhatsApp incomplète.');
+        }
+
+        $version = config('services.meta_whatsapp.api_version');
+        $phoneId = rawurlencode($profile['whatsapp_phone_id']);
+        $response = Http::withToken($profile['whatsapp_token'])
+            ->timeout(10)
+            ->post("https://graph.facebook.com/{$version}/{$phoneId}/messages", [
+                'messaging_product' => 'whatsapp',
+                'recipient_type' => 'individual',
+                'to' => $this->normalizeMetaPhone($phone),
+                'type' => 'text',
+                'text' => ['preview_url' => false, 'body' => $message],
+            ]);
+
+        if (! $response->successful()) {
+            throw new \RuntimeException('Meta WhatsApp échoué : HTTP '.$response->status());
+        }
+
+        return [
+            'provider' => 'meta_whatsapp',
+            'provider_message_id' => $response->json('messages.0.id'),
         ];
     }
 
@@ -349,17 +362,22 @@ class NotificationService
      */
     public function deliverManualSms(string $phone, string $message): array
     {
+        $profile = $this->messaging->sms();
+        if (! MessagingConfiguration::ready($profile)) {
+            throw new \RuntimeException('Configuration SMS incomplète.');
+        }
+
         $response = Http::asForm()
-            ->withBasicAuth(config('services.twilio.sid'), config('services.twilio.token'))
+            ->withBasicAuth($profile['twilio_sid'], $profile['twilio_token'])
             ->timeout(10)
-            ->post($this->twilioMessagesEndpoint(), [
+            ->post($this->twilioMessagesEndpoint($profile['twilio_sid']), [
                 'To' => $this->normalizeTwilioPhone($phone),
-                'From' => config('services.twilio.from'),
+                'From' => $profile['twilio_from'],
                 'Body' => $message,
             ]);
 
-        if (!$response->successful()) {
-            throw new \RuntimeException('Twilio SMS échoué : ' . $response->body());
+        if (! $response->successful()) {
+            throw new \RuntimeException('Twilio SMS échoué : HTTP '.$response->status());
         }
 
         return [
@@ -499,8 +517,11 @@ class NotificationService
         $this->markReminderStatus($context, 'failed');
     }
 
-    public function sendPaymentReceipt(User $user, Payment $payment): NotificationLog
+    public function sendPaymentReceipt(User $user, Payment $payment): ?NotificationLog
     {
+        if (! filled($user->email)) {
+            return null;
+        }
         Mail::to($user->email)->queue(new \App\Mail\PaymentReceipt($user, $payment));
 
         return NotificationLog::create(NotificationLog::compatiblePayload([
@@ -560,7 +581,7 @@ class NotificationService
             return;
         }
 
-        $subject = (string) ($payload['subject'] ?? $this->buildSubject($type, $channel));
+        $subject = (string) ($payload['subject'] ?? __(NotificationLog::defaultSubject($type)));
         $log = $this->log($user, $channel, 'queued', $type, $payload);
 
         match ($channel) {
@@ -627,15 +648,6 @@ class NotificationService
         return $log;
     }
 
-    private function buildSubject(string $type, string $channel): string
-    {
-        if ($type === 'document_reminder_processed') {
-            return "Rappel document via {$channel}";
-        }
-
-        return "{$type} via {$channel}";
-    }
-
     /**
      * @param  array<string, mixed>  $data
      */
@@ -666,19 +678,11 @@ class NotificationService
         return "Autosûr: le document {$title}{$vehicle} est expire depuis {$daysLate} jours.";
     }
 
-    private function twilioMessagesEndpoint(): string
+    private function twilioMessagesEndpoint(string $sid): string
     {
-        $sid = config('services.twilio.sid');
+        $account = rawurlencode($sid);
 
-        return "https://api.twilio.com/2010-04-01/Accounts/{$sid}/Messages.json";
-    }
-
-    private function metaWhatsappEndpoint(): string
-    {
-        $version = config('services.meta_whatsapp.api_version', 'v19.0');
-        $phoneId = config('services.meta_whatsapp.phone_id');
-
-        return "https://graph.facebook.com/{$version}/{$phoneId}/messages";
+        return "https://api.twilio.com/2010-04-01/Accounts/{$account}/Messages.json";
     }
 
     private function sendGridMailSendEndpoint(): string
@@ -707,14 +711,21 @@ class NotificationService
     /**
      * @param  array<string, mixed>  $context
      */
-    private function markReminderStatus(array $context, string $status): void
+    private function markReminderStatus(array $context, string $status): bool
     {
         $reminderId = $context['reminder_id'] ?? null;
 
         if (!$reminderId) {
-            return;
+            return true;
         }
 
-        Reminder::query()->whereKey((int) $reminderId)->update(['status' => $status]);
+        $reminder = Reminder::query()->whereKey((int) $reminderId);
+        if ($status === 'queued') {
+            $reminder->where('status', 'pending');
+        } else {
+            $reminder->where('status', '!=', 'cancelled');
+        }
+
+        return $reminder->update(['status' => $status]) > 0;
     }
 }

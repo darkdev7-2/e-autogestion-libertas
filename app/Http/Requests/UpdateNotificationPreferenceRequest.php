@@ -39,6 +39,9 @@ class UpdateNotificationPreferenceRequest extends FormRequest
                 ->keys()
                 ->all();
 
+            if ($this->user()->usesPhoneAccess() && $this->boolean('email_enabled')) {
+                $validator->errors()->add('email_enabled', __('client_phone.add_email'));
+            }
             if ($remindersEnabled && $enabledChannels === []) {
                 $validator->errors()->add('reminders_enabled', __('Enable at least one channel when reminders are active.'));
             }

@@ -6,195 +6,154 @@
     <x-breadcrumb :items="[['label' => __('Journaux de notifications')]]" />
 @endsection
 
-@section('content')
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-notification-logs.css') }}?v={{ filemtime(public_path('assets/css/admin-notification-logs.css')) }}">
+@endpush
 
+@section('content')
     @php
-        $channelIcon = [
-            'email'     => 'M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z',
-            'sms'       => 'M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z',
-            'whatsapp'  => 'M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z',
+        $channelLabels = ['email' => __('Email'), 'sms' => __('SMS'), 'whatsapp' => __('WhatsApp'), 'none' => __('Aucun canal')];
+        $channelIcons = ['email' => 'envelope', 'sms' => 'chat-left-text', 'whatsapp' => 'whatsapp', 'none' => 'dash-circle'];
+        $statusLabels = [
+            'failed' => __('Échoué'), 'skipped' => __('Non envoyé'), 'sent' => __('Envoyé'),
+            'pending' => __('En attente'), 'queued' => __('En file'),
         ];
-        $channelCls = [
-            'email'    => 'bg-blue-50 text-blue-600',
-            'sms'      => 'bg-purple-50 text-purple-600',
-            'whatsapp' => 'bg-emerald-50 text-emerald-600',
+        $shortcuts = [
+            ['failed', __('Échecs d’envoi'), 'exclamation-circle', 'failed'],
+            ['skipped', __('Non envoyées'), 'dash-circle', 'skipped'],
+            ['sent', __('Envoyées'), 'check2-circle', 'sent'],
+            ['total', __('Toutes les notifications'), 'list-ul', null],
         ];
-        $channelLabels = [
-            'email'    => __('Email'),
-            'sms'      => __('SMS'),
-            'whatsapp' => __('WhatsApp'),
-        ];
-        $statusCls = [
-            'sent'    => ['bg-emerald-100 text-emerald-700', 'bg-emerald-500', __('Envoyé')],
-            'failed'  => ['bg-red-100 text-red-700',         'bg-red-500',     __('Échoué')],
-            'pending' => ['bg-amber-100 text-amber-700',     'bg-amber-500',   __('En attente')],
-            'queued'  => ['bg-blue-100 text-blue-700',       'bg-blue-500',    __('En file')],
-        ];
+        $activeFilters = array_filter($filters, fn ($value) => filled($value));
+        $baseFilters = \Illuminate\Support\Arr::only($activeFilters, ['search', 'channel']);
+        $currentStatus = $activeFilters['status'] ?? null;
+        $timezone = config('libertas.timezone_display');
     @endphp
 
-    {{-- Filtres --}}
-    <div class="bg-white rounded-2xl border border-gray-100 p-4 mb-5"
-         style="box-shadow: 0 1px 4px rgba(0,0,0,0.04);">
-        <form method="GET" action="{{ route('admin.notifications.index') }}"
-              class="flex flex-wrap gap-3 items-end">
+    <div class="notification-log-workspace">
+        <nav class="admin-metrics notification-log-shortcuts" aria-label="{{ __('Filtres rapides des notifications') }}">
+            @foreach($shortcuts as [$key, $label, $icon, $status])
+                <a href="{{ route('admin.notifications.index', $baseFilters + ($status ? ['status' => $status] : [])) }}"
+                   class="admin-card notification-log-shortcut notification-log-shortcut-{{ $key }}"
+                   @if($currentStatus === $status) aria-current="true" @endif>
+                    <span class="admin-record-icon"><i class="bi bi-{{ $icon }}" aria-hidden="true"></i></span>
+                    <span class="notification-log-shortcut-label">{{ $label }}</span>
+                    <strong>{{ number_format($overview[$key], 0, '', ' ') }}</strong>
+                </a>
+            @endforeach
+        </nav>
 
-            <div class="flex-1 min-w-[200px]">
-                <label for="search" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">{{ __('Recherche') }}</label>
-                <div class="relative">
-                    <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none"
-                         fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                    </svg>
-                    <input id="search" name="search" type="text" value="{{ request('search') }}"
-                           placeholder="{{ __('Destinataire, sujet...') }}"
-                           class="w-full pl-9 pr-4 py-2 text-sm rounded-xl border border-gray-200 bg-gray-50 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
-                </div>
-            </div>
+        <x-admin.table-panel :label="__('Journaux de notifications')" :paginator="$logs">
+            <x-slot:filters>
+                <form method="GET" action="{{ route('admin.notifications.index') }}"
+                      class="admin-list-filters notification-log-filters"
+                      role="search" aria-label="{{ __('Rechercher dans les notifications') }}">
+                    <div class="admin-list-field admin-list-search">
+                        <label for="notification-search" class="form-label">{{ __('Recherche') }}</label>
+                        <input id="notification-search" name="search" type="search" maxlength="255"
+                               class="form-control" value="{{ $filters['search'] ?? '' }}" placeholder="{{ __('Destinataire, sujet...') }}">
+                    </div>
 
-            <div class="w-40">
-                <label for="channel" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">{{ __('Canal') }}</label>
-                <select id="channel" name="channel"
-                        class="w-full py-2 px-3 text-sm rounded-xl border border-gray-200 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
-                    <option value="">{{ __('Tous') }}</option>
-                    <option value="email"    @selected(request('channel') === 'email')>{{ __('Email') }}</option>
-                    <option value="sms"      @selected(request('channel') === 'sms')>{{ __('SMS') }}</option>
-                    <option value="whatsapp" @selected(request('channel') === 'whatsapp')>{{ __('WhatsApp') }}</option>
-                </select>
-            </div>
+                    <div class="admin-list-field">
+                        <label for="notification-channel" class="form-label">{{ __('Canal') }}</label>
+                        <select id="notification-channel" name="channel" class="form-select">
+                            <option value="">{{ __('Tous les canaux') }}</option>
+                            @foreach($channels as $channel)
+                                <option value="{{ $channel }}" @selected(($filters['channel'] ?? null) === $channel)>{{ $channelLabels[$channel] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
 
-            <div class="w-40">
-                <label for="status" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">{{ __('Statut') }}</label>
-                <select id="status" name="status"
-                        class="w-full py-2 px-3 text-sm rounded-xl border border-gray-200 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
-                    <option value="">{{ __('Tous les statuts') }}</option>
-                    <option value="sent"    @selected(request('status') === 'sent')>{{ __('Envoyé') }}</option>
-                    <option value="failed"  @selected(request('status') === 'failed')>{{ __('Échoué') }}</option>
-                    <option value="pending" @selected(request('status') === 'pending')>{{ __('En attente') }}</option>
-                    <option value="queued"  @selected(request('status') === 'queued')>{{ __('En file') }}</option>
-                </select>
-            </div>
+                    <div class="admin-list-field">
+                        <label for="notification-status" class="form-label">{{ __('Statut') }}</label>
+                        <select id="notification-status" name="status" class="form-select">
+                            <option value="">{{ __('Tous les statuts') }}</option>
+                            @foreach($statuses as $status)
+                                <option value="{{ $status }}" @selected($currentStatus === $status)>{{ $statusLabels[$status] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
 
-            <div class="flex gap-2">
-                <button type="submit"
-                        class="px-4 py-2 text-sm font-semibold text-white bg-gray-800 hover:bg-gray-900 rounded-xl transition-colors">
-                    {{ __('Appliquer') }}
-                </button>
-                @if(request()->hasAny(['search', 'channel', 'status']))
-                    <a href="{{ route('admin.notifications.index') }}"
-                       class="px-4 py-2 text-sm font-semibold text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors">
-                        {{ __('Réinitialiser') }}
-                    </a>
+                    <div class="admin-filter-actions">
+                        <button type="submit" class="btn btn-primary">{{ __('Appliquer') }}</button>
+                        @if($activeFilters)
+                            <a href="{{ route('admin.notifications.index') }}" class="btn btn-outline-secondary">{{ __('Réinitialiser') }}</a>
+                        @endif
+                    </div>
+                </form>
+            </x-slot:filters>
+
+            @if($logs->isEmpty())
+                @if($currentStatus === 'failed')
+                    <x-ui.empty-state class="admin-record-empty" icon="bi-check2-circle"
+                        :title="__('Aucun échec d’envoi pour ces filtres.')" />
+                @elseif($activeFilters)
+                    <x-ui.empty-state class="admin-record-empty" icon="bi-search"
+                        :title="__('Aucune notification ne correspond aux filtres.')" />
+                @else
+                    <x-ui.empty-state class="admin-record-empty" icon="bi-envelope"
+                        :title="__('Aucune notification enregistrée pour l\'instant.')"
+                        :description="__('Les notifications envoyées et les tentatives de livraison apparaîtront ici.')" />
                 @endif
-            </div>
-        </form>
-    </div>
-
-    {{-- Tableau --}}
-    <div class="bg-white rounded-2xl border border-gray-100 overflow-hidden"
-         style="box-shadow: 0 1px 4px rgba(0,0,0,0.04);">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left">
-                <thead>
-                    <tr style="background: #f8fafc; border-bottom: 1px solid #f1f5f9;">
-                        <th class="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-gray-400">{{ __('Date') }}</th>
-                        <th class="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-gray-400">{{ __('Canal') }}</th>
-                        <th class="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-gray-400">{{ __('Destinataire') }}</th>
-                        <th class="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-gray-400">{{ __('Sujet') }}</th>
-                        <th class="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-gray-400">{{ __('Statut') }}</th>
-                        <th class="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-gray-400">{{ __('Détails') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($logs as $log)
-                        @php
-                            $channel = strtolower((string) ($log->canal ?? 'email'));
-                            $iconPath = $channelIcon[$channel] ?? $channelIcon['email'];
-                            $iconCls  = $channelCls[$channel] ?? 'bg-gray-50 text-gray-500';
-                            $status   = strtolower((string) ($log->statut_envoi ?? $log->status ?? 'sent'));
-                            [$sCls, $sDot, $sLabel] = $statusCls[$status] ?? ['bg-gray-100 text-gray-500', 'bg-gray-400', \Illuminate\Support\Str::of($status)->replace('_', ' ')->title()->toString()];
-                        @endphp
-                        <tr class="border-b border-gray-50 hover:bg-blue-50/30 transition-colors duration-100">
-
-                            {{-- Date --}}
-                            <td class="px-5 py-4">
-                                <p class="text-sm font-semibold text-gray-700">{{ $log->created_at->timezone('Africa/Porto-Novo')->format('d/m/Y') }}</p>
-                                <p class="text-xs text-gray-400 mt-0.5">{{ $log->created_at->timezone('Africa/Porto-Novo')->format('H:i') }}</p>
-                            </td>
-
-                            {{-- Canal --}}
-                            <td class="px-5 py-4">
-                                <div class="flex items-center gap-2">
-                                    <div class="w-7 h-7 rounded-lg flex items-center justify-center {{ $iconCls }}">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $iconPath }}"/>
-                                        </svg>
-                                    </div>
-                                    <span class="text-xs font-bold text-gray-700 uppercase tracking-wide">{{ $channelLabels[$channel] ?? strtoupper($channel) }}</span>
-                                </div>
-                            </td>
-
-                            {{-- Destinataire --}}
-                            <td class="px-5 py-4">
-                                <p class="text-sm font-semibold text-gray-900 leading-tight">
-                                    {{ $log->user?->name ?? $log->recipient_email ?? __('—') }}
-                                </p>
-                                @if($log->recipient_email)
-                                    <p class="text-xs text-gray-400 truncate max-w-[180px] mt-0.5">{{ $log->recipient_email }}</p>
-                                @endif
-                            </td>
-
-                            {{-- Sujet --}}
-                            <td class="px-5 py-4 text-sm font-semibold text-gray-800 max-w-[200px]">
-                                <span class="line-clamp-2">{{ $log->subject ?? __('—') }}</span>
-                            </td>
-
-                            {{-- Statut --}}
-                            <td class="px-5 py-4">
-                                <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full {{ $sCls }}">
-                                    <span class="w-1.5 h-1.5 rounded-full inline-block {{ $sDot }}"></span>
-                                    {{ $sLabel }}
-                                </span>
-                            </td>
-
-                            {{-- Détails --}}
-                            <td class="px-5 py-4">
-                                @if($log->data)
-                                    <span class="text-xs font-mono text-gray-500 max-w-[120px] inline-block truncate"
-                                          title="{{ json_encode($log->data) }}">
-                                        {{ Str::limit(json_encode($log->data), 30) }}
-                                    </span>
-                                @else
-                                    <span class="text-xs text-gray-400">{{ __('—') }}</span>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
+            @else
+                <p class="notification-log-count">{{ __('Résultats') }} · {{ number_format($logs->total(), 0, '', ' ') }}</p>
+                <table class="table admin-table align-middle mb-0 notification-log-table">
+                    <thead>
                         <tr>
-                            <td colspan="6" class="px-5 py-16 text-center">
-                                <div class="flex flex-col items-center gap-3">
-                                    <div class="w-14 h-14 rounded-2xl bg-gray-100 flex items-center justify-center">
-                                        <svg class="w-7 h-7 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                                                  d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                                        </svg>
-                                    </div>
-                                    <div>
-                                        <p class="text-sm font-semibold text-gray-600">{{ __('Aucune notification enregistrée pour l\'instant.') }}</p>
-                                        <p class="text-xs text-gray-400 mt-0.5">{{ __('Les notifications envoyées et les tentatives de livraison apparaîtront ici.') }}</p>
-                                    </div>
-                                </div>
-                            </td>
+                            <th scope="col">{{ __('Statut') }}</th>
+                            <th scope="col">{{ __('Notification') }}</th>
+                            <th scope="col">{{ __('Canal et date') }}</th>
                         </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        @if($logs->hasPages())
-            <div class="px-5 py-4 border-t border-gray-100 bg-gray-50/50">
-                {{ $logs->withQueryString()->links() }}
-            </div>
-        @endif
+                    </thead>
+                    <tbody>
+                        @foreach($logs as $log)
+                            @php
+                                $status = $log->deliveryStatus();
+                                $issue = $log->displayDeliveryIssue();
+                                $recipient = $log->user?->name ?: $log->recipient_email;
+                                $loggedAt = $log->created_at?->timezone($timezone);
+                                $technicalData = is_array($log->data) ? $log->data : [];
+                                if ($log->code_erreur && empty($technicalData['error'])) {
+                                    $technicalData['error'] = $log->code_erreur;
+                                }
+                            @endphp
+                            <tr @class(['notification-log-failed' => $status === 'failed'])>
+                                <td>
+                                    <x-ui.badge :status="$status ?? 'default'" :label="$log->displayStatus()" />
+                                </td>
+                                <td>
+                                    <div class="notification-log-subject">{{ $log->displaySubject() }}</div>
+                                    @if($recipient)
+                                        <div class="notification-log-meta">
+                                            {{ $recipient }}@if($log->recipient_email && $recipient !== $log->recipient_email) · {{ $log->recipient_email }}@endif
+                                        </div>
+                                    @endif
+                                    @if($issue)
+                                        <p @class(['notification-log-issue', 'notification-log-issue-error' => $status === 'failed'])>{{ $issue }}</p>
+                                    @endif
+                                    @if($technicalData)
+                                        <details class="notification-log-details">
+                                            <summary>{{ __('Détails techniques') }}</summary>
+                                            <pre>{{ json_encode($technicalData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) }}</pre>
+                                        </details>
+                                    @endif
+                                </td>
+                                <td>
+                                    <span class="notification-log-channel">
+                                        <i class="bi bi-{{ $channelIcons[$log->canal] ?? 'dash-circle' }}" aria-hidden="true"></i>
+                                        {{ $log->displayChannel() }}
+                                    </span>
+                                    @if($loggedAt)
+                                        <time class="notification-log-meta d-block" datetime="{{ $loggedAt->toIso8601String() }}">
+                                            {{ $loggedAt->format('d/m/Y H:i') }}
+                                        </time>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+        </x-admin.table-panel>
     </div>
-
 @endsection

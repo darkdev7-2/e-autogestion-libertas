@@ -1,3 +1,4 @@
+@php($clientPortal = auth()->user()?->primaryRole() === 'client')
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
@@ -5,7 +6,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ config('app.name') }} — {{ auth()->user()?->isPartnerUser() ? __('Espace Partenaire') : __('Espace Client') }}</title>
+    <title>{{ $clientPortal ? __('client_portal.home') : config('app.name').' — '.__('Espace Partenaire') }}</title>
     <x-brand.favicons />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,17 +16,24 @@
     <link rel="stylesheet" href="{{ asset('vendor/adminlte/css/adminlte.min.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/libertas/admin.css') }}?v={{ filemtime(public_path('vendor/libertas/admin.css')) }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @if ($clientPortal)
+        <link rel="stylesheet" href="{{ asset('assets/css/client-portal.css') }}?v={{ filemtime(public_path('assets/css/client-portal.css')) }}">
+    @endif
     @stack('styles')
 </head>
 
-<body class="adminlte-client layout-fixed sidebar-expand-lg bg-body-tertiary">
+<body class="adminlte-client {{ $clientPortal ? 'client-portal' : 'layout-fixed sidebar-expand-lg bg-body-tertiary' }}">
     <div class="app-wrapper">
         @include('client.partials.header')
-        @include('client.partials.sidebar')
+        @if ($clientPortal)
+            @include('client.partials.portal-navigation')
+        @else
+            @include('client.partials.sidebar')
+        @endif
 
-        <main class="app-main">
+        <main class="app-main" id="client-main" tabindex="-1">
             <div class="app-content-header">
-                <div class="container-fluid">
+                <div class="{{ $clientPortal ? 'container' : 'container-fluid' }}">
                     <div class="row align-items-center g-3">
                         <div class="col-sm-6">
                             <h1 class="mb-0 h3 fw-bold text-dark">@yield('header')</h1>
@@ -40,7 +48,7 @@
             </div>
 
             <div class="app-content">
-                <div class="container-fluid">
+                <div class="{{ $clientPortal ? 'container' : 'container-fluid' }}">
                     @yield('content')
                 </div>
             </div>
@@ -54,6 +62,9 @@
     <script>document.documentElement.dataset.adminTheme = 'adminlte';</script>
     <script src="{{ asset('vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
     <script src="{{ asset('vendor/adminlte/js/adminlte.min.js') }}"></script>
+    @if ($clientPortal)
+        <script src="{{ asset('assets/js/admin-tables.js') }}?v={{ filemtime(public_path('assets/js/admin-tables.js')) }}" defer></script>
+    @endif
     @stack('scripts')
 </body>
 

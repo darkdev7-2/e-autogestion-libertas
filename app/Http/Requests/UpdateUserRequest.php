@@ -19,9 +19,9 @@ class UpdateUserRequest extends FormRequest
     {
         $this->merge([
             'name' => Str::squish((string) $this->input('name', '')),
-            'email' => Str::lower(trim((string) $this->input('email', ''))),
+            'email' => Str::lower(trim((string) $this->input('email', ''))) ?: null,
             'role' => Str::lower(trim((string) $this->input('role', ''))),
-            'phone' => $this->normalizePhone((string) $this->input('phone', '')),
+            'phone' => $this->normalizePhone((string) $this->input('phone', '')) ?: null,
         ]);
     }
 
@@ -31,9 +31,9 @@ class UpdateUserRequest extends FormRequest
 
         return [
             'name'     => ['required', 'string', 'max:255'],
-            'email'    => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique((new User())->getTable(), 'email')->ignore($user)],
-            'role'     => ['required', 'in:admin,prestataire,collaborateur,partner,client'],
-            'phone'    => ['nullable', 'string', 'max:20'],
+            'email'    => [$this->input('role') === 'client' ? 'nullable' : 'required', 'string', 'lowercase', 'email', 'max:255', Rule::unique((new User())->getTable(), 'email')->ignore($user)],
+            'role'     => ['required', 'in:admin,prestataire,collaborateur,partner,client,commercial'],
+            'phone'    => ['nullable', 'required_without:email', 'string', 'max:20', 'regex:/^\+?[0-9]{8,19}$/D'],
             'password' => ['nullable', 'confirmed', Password::defaults()],
         ];
     }

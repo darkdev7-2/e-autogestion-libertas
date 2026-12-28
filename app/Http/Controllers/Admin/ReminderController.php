@@ -20,7 +20,7 @@ class ReminderController extends Controller
 
         return view('admin.reminders.index', [
             'reminders' => $this->reminderService->paginateForAdmin($filters),
-            'overview' => $this->reminderService->adminOverview(),
+            'overview' => $this->reminderService->adminOverview($filters),
             'filters' => $filters,
             'statusOptions' => AdminReminderIndexRequest::STATUS_OPTIONS,
             'typeOptions' => AdminReminderIndexRequest::TYPE_OPTIONS,

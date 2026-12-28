@@ -5,7 +5,6 @@ namespace App\Services\Notification;
 use App\Interfaces\SmsServiceInterface;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use App\Models\Setting;
 
 class TwilioSmsService implements SmsServiceInterface
 {
@@ -13,11 +12,12 @@ class TwilioSmsService implements SmsServiceInterface
     protected mixed $token;
     protected mixed $from;
 
-    public function __construct()
+    public function __construct(MessagingConfiguration $configuration)
     {
-        $this->sid = Setting::get('notification.sms.twilio_sid', config('services.twilio.sid'));
-        $this->token = Setting::get('notification.sms.twilio_token', config('services.twilio.token'));
-        $this->from = Setting::get('notification.sms.twilio_from', config('services.twilio.from'));
+        $profile = $configuration->sms();
+        $this->sid = $profile['twilio_sid'];
+        $this->token = $profile['twilio_token'];
+        $this->from = $profile['twilio_from'];
     }
 
     public function send(string $to, string $message): bool

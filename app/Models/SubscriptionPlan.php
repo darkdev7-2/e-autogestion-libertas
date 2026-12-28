@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SubscriptionPlan extends Model
@@ -39,5 +40,11 @@ class SubscriptionPlan extends Model
     public function benefits(): HasMany
     {
         return $this->hasMany(SubscriptionPlanBenefit::class)->orderBy('sort_order');
+    }
+
+    public function serviceFees(): BelongsToMany
+    {
+        return $this->belongsToMany(ServiceFee::class, 'subscription_plan_service_fees')
+            ->withPivot('mode', 'fee');
     }
 }

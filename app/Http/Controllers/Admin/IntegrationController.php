@@ -3,106 +3,130 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\Gateways\FedaPayConfiguration;
+use App\Services\Gateways\FedaPayGateway;
+use App\Services\Notification\MessagingConfiguration;
+use App\Services\NotificationService;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-
-use App\Models\Setting;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use RuntimeException;
 
 class IntegrationController extends Controller
 {
+    public function __construct(
+        private readonly FedaPayConfiguration $fedapay,
+        private readonly MessagingConfiguration $messaging,
+    ) {}
+
     /**
      * Display the integration settings page.
      */
-    public function index()
+    public function index(Request $request): View
     {
-        // Fetch specific settings to pass to view
-        $settings = [
-            'fedapay_public' => Setting::get('payment.fedapay.public_key'),
-            'fedapay_secret' => Setting::get('payment.fedapay.secret_key'),
-            'fedapay_webhook_secret' => Setting::get('payment.fedapay.webhook_secret'),
-            'fedapay_mode' => $this->normalizeFedapayEnvironment(Setting::get('payment.fedapay.mode', 'sandbox')),
-            'fedapay_enabled' => Setting::get('payment.fedapay.enabled', '0'),
+        $tab = $request->query('section');
+        $activeTab = in_array($tab, ['notifications', 'storage'], true) ? $tab : 'payments';
 
-            'whatsapp_token' => Setting::get('notification.whatsapp.token'),
-            'whatsapp_phone_id' => Setting::get('notification.whatsapp.phone_id'),
-
-            'twilio_sid' => Setting::get('notification.sms.twilio_sid'),
-            'twilio_token' => Setting::get('notification.sms.twilio_token'),
-            'twilio_from' => Setting::get('notification.sms.twilio_from'),
-        ];
-
-        return view('admin.integrations.index', compact('settings'));
+        return view('admin.integrations.index', [
+            'activeTab' => $activeTab,
+            'fedapay' => $activeTab === 'payments' ? $this->fedapay->overview() : [],
+            'messaging' => $activeTab === 'notifications' ? $this->messaging->overview() : [],
+        ]);
     }
 
-    /**
-     * Update the integration settings.
-     */
-    public function update(Request $request)
+    public function update(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'fedapay_public_key' => 'nullable|string',
-            'fedapay_secret_key' => 'nullable|string',
-            'fedapay_webhook_secret' => 'nullable|string',
-            'fedapay_mode' => 'in:sandbox,live',
-            'whatsapp_token' => 'nullable|string',
-            'whatsapp_phone_id' => 'nullable|string',
-            'twilio_sid' => 'nullable|string',
-            'twilio_token' => 'nullable|string',
-            'twilio_from' => 'nullable|string',
+        $values = $request->validate([
+            'whatsapp_token' => ['nullable', 'string', 'max:4096'],
+            'whatsapp_phone_id' => ['nullable', 'digits_between:1,32'],
+            'twilio_sid' => ['nullable', 'string', 'regex:/^AC[0-9a-fA-F]{32}$/D'],
+            'twilio_token' => ['nullable', 'string', 'max:512'],
+            'twilio_from' => ['nullable', 'string', 'max:64'],
+        ], [], [
+            'whatsapp_phone_id' => __('admin_integrations.whatsapp_phone_id'),
+            'twilio_sid' => __('admin_integrations.twilio_sid'),
         ]);
 
-        // Payment: FedaPay
-        Setting::set('payment.fedapay.enabled', $request->has('fedapay_enabled') ? '1' : '0', 'payment');
-        if ($request->has('fedapay_public_key')) {
-            Setting::set('payment.fedapay.public_key', $validated['fedapay_public_key'] ?? null, 'payment');
-            Setting::set('payment.fedapay.secret_key', $validated['fedapay_secret_key'] ?? null, 'payment');
-            Setting::set('payment.fedapay.webhook_secret', $validated['fedapay_webhook_secret'] ?? null, 'payment');
-            Setting::set('payment.fedapay.mode', $validated['fedapay_mode'] ?? 'sandbox', 'payment');
-        }
+        $this->messaging->save($values);
 
-        // Notification: WhatsApp
-        if ($request->has('whatsapp_token')) {
-            Setting::set('notification.whatsapp.token', $request->whatsapp_token, 'notification');
-            Setting::set('notification.whatsapp.phone_id', $request->whatsapp_phone_id, 'notification');
-        }
-
-        // Notification: SMS (Twilio)
-        if ($request->has('twilio_sid')) {
-            Setting::set('notification.sms.twilio_sid', $request->twilio_sid, 'notification');
-            Setting::set('notification.sms.twilio_token', $request->twilio_token, 'notification');
-            Setting::set('notification.sms.twilio_from', $request->twilio_from, 'notification');
-        }
-
-        return back()->with('success', __('Les paramètres d\'intégration ont été mis à jour avec succès.'));
+        return redirect()->route('admin.integrations.index', ['section' => 'notifications'])
+            ->with('success', __('admin_integrations.messaging_saved'));
     }
 
-    /**
-     * Test the integration settings.
-     */
-    public function test(Request $request)
+    public function test(Request $request, NotificationService $notifications): RedirectResponse
     {
-        $channel = $request->input('channel'); // sms, whatsapp
-        $target = $request->input('target'); // phone number
+        $target = $request->input('target');
+        if (is_string($target)) {
+            $request->merge(['target' => preg_replace('/[\\s().-]+/', '', $target)]);
+        }
+
+        $validated = $request->validate([
+            'channel' => ['required', 'in:sms,whatsapp'],
+            'target' => ['required', 'string', 'regex:/^\\+[1-9][0-9]{6,14}$/D'],
+        ], ['target.regex' => __('admin_integrations.phone_error')], [
+            'target' => __('admin_integrations.recipient'),
+        ]);
+
+        $channel = $validated['channel'];
+        $profile = $channel === 'sms' ? $this->messaging->sms() : $this->messaging->whatsapp();
+        $redirect = redirect()->to(route('admin.integrations.index', ['section' => 'notifications']).'#'.$channel)
+            ->with('tested_channel', $channel);
+        if (! MessagingConfiguration::ready($profile)) {
+            return $redirect->with('error', __('admin_integrations.complete_before_test'));
+        }
+
+        $message = __('admin_integrations.test_message');
+        try {
+            $result = $channel === 'sms'
+                ? $notifications->deliverManualSms($validated['target'], $message)
+                : $notifications->deliverMetaWhatsapp($validated['target'], $message);
+        } catch (ConnectionException) {
+            return $redirect->with('error', __('admin_integrations.test_connection_error'));
+        } catch (RuntimeException) {
+            return $redirect->with('error', __('admin_integrations.test_rejected_'.$channel));
+        }
+
+        if (! filled($result['provider_message_id'] ?? null)) {
+            return $redirect->with('error', __('admin_integrations.test_no_reference'));
+        }
+
+        return $redirect->with('success', __('admin_integrations.test_accepted'));
+    }
+
+    public function updateFedapay(Request $request): RedirectResponse
+    {
+        $environment = $request->input('fedapay_mode') === 'live' ? 'live' : 'sandbox';
+        $validated = $request->validate([
+            'fedapay_mode' => ['required', Rule::in(FedaPayConfiguration::ENVIRONMENTS)],
+            'fedapay_enabled' => ['required', 'boolean'],
+            'fedapay_public_key' => ['nullable', 'string', 'max:512', 'starts_with:pk_'.$environment],
+            'fedapay_secret_key' => ['nullable', 'string', 'max:512', 'starts_with:sk_'.$environment],
+            'fedapay_webhook_secret' => ['nullable', 'string', 'max:512', 'starts_with:wh_'.$environment],
+        ], ['starts_with' => __('La clé ne correspond pas au type ou à l’environnement sélectionné.')]);
+
+        $this->fedapay->update($validated['fedapay_mode'], $request->boolean('fedapay_enabled'), [
+            'public_key' => $validated['fedapay_public_key'] ?? null,
+            'secret_key' => $validated['fedapay_secret_key'] ?? null,
+            'webhook_secret' => $validated['fedapay_webhook_secret'] ?? null,
+        ]);
+
+        return redirect()->route('admin.integrations.index')->with('success', __('La configuration FedaPay a été enregistrée.'));
+    }
+
+    public function testFedapay(FedaPayGateway $gateway): RedirectResponse
+    {
+        $environment = $this->fedapay->active()['environment'];
 
         try {
-            if ($channel === 'sms') {
-                \App\Jobs\SendSmsJob::dispatch($target, __('Ceci est un test d\'intégration SMS (Queue) depuis Autosûr Admin.'));
-                return back()->with('success', __('SMS de test mis en file d\'attente vers :target', ['target' => $target]));
-            }
-
-            if ($channel === 'whatsapp') {
-                \App\Jobs\SendWhatsAppJob::dispatch($target, __('Ceci est un test d\'intégration WhatsApp (Queue) depuis Autosûr Admin.'));
-                return back()->with('success', __('WhatsApp de test mis en file d\'attente vers :target', ['target' => $target]));
-            }
-
-            return back()->with('error', __('Canal non supporté pour le test.'));
-
-        } catch (\Exception $e) {
-            return back()->with('error', __('Erreur lors du test : :message', ['message' => $e->getMessage()]));
+            $gateway->testConnection($environment);
+        } catch (ConnectionException|RuntimeException) {
+            return redirect()->route('admin.integrations.index')
+                ->with('error', __('FedaPay n’a pas accepté la connexion. Vérifiez la clé secrète et l’environnement.'));
         }
-    }
 
-    private function normalizeFedapayEnvironment(mixed $value): string
-    {
-        return (string) $value === 'live' ? 'live' : 'sandbox';
+        return redirect()->route('admin.integrations.index')
+            ->with('success', __('Connexion FedaPay réussie en mode :mode. Aucune transaction n’a été créée.', ['mode' => $environment]));
     }
 }

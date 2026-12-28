@@ -5,9 +5,12 @@ namespace App\Services;
 use App\Models\Document;
 use App\Models\Echeance;
 use App\Models\Payment;
+use App\Models\PublicServiceRequest;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Support\AdminDashboardPeriod;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -15,36 +18,64 @@ class DashboardService
 {
     public function __construct(private readonly SubscriptionService $subscriptionService) {}
 
-    public function getAdminStats(): array
+    public function getAdminStats(?AdminDashboardPeriod $period = null): array
     {
+        $period ??= AdminDashboardPeriod::fromFilters();
+        $activity = $this->getAdminActivity($period);
+        $today = now(config('libertas.timezone_display'))->startOfDay();
+        $documentStatus = Document::query()->active()
+            ->selectRaw("CASE
+                WHEN expiry_date IS NULL OR expiry_date > ? THEN 'valid'
+                WHEN expiry_date < ? THEN 'expired'
+                ELSE 'expiring'
+            END AS validity, COUNT(*) AS total", [
+                $today->copy()->addDays(config('libertas.expiry_warning_days', 30))->toDateString(),
+                $today->toDateString(),
+            ])->groupBy('validity')->pluck('total', 'validity');
+        $operations = $this->getBackofficeOperations($period->query());
+
+        return $operations + [
+            'activity_summary' => $activity['summary'],
+            'document_status' => [
+                'valid' => (int) $documentStatus->get('valid', 0),
+                'expiring' => (int) $documentStatus->get('expiring', 0),
+                'expired' => (int) $documentStatus->get('expired', 0),
+            ],
+            'latest_clients' => User::where('role', 'client')
+                ->where('created_at', '>=', $period->start->utc())
+                ->where('created_at', '<', $period->end->addDay()->utc())
+                ->latest()->orderByDesc('id')->take(5)->get(),
+            'charts' => $activity['charts'],
+        ];
+    }
+
+    public function getBackofficeOperations(array $filters = []): array
+    {
+        $today = now(config('libertas.timezone_display'))->startOfDay();
+        $activeDeadlines = Echeance::query()->active();
         $openRequestStatuses = [
             ServiceRequest::STATUS_PENDING,
-            ServiceRequest::STATUS_QUOTED,
             ServiceRequest::STATUS_IN_PROGRESS,
+            ServiceRequest::STATUS_QUOTED,
         ];
 
         return [
-            'total_vehicles'   => Vehicle::count(),
-            'total_clients'    => User::where('role', 'client')->count(),
-            'total_documents'  => Document::count(),
-            'total_payments'   => Payment::where('status', 'completed')->count(),
-            'count_j30'        => Echeance::where('statut', 'actif')
-                ->whereBetween('date_echeance', [now(), now()->addDays(30)])
+            'count_j30' => (clone $activeDeadlines)
+                ->whereBetween('date_echeance', [$today->toDateString(), $today->copy()->addDays(30)->toDateString()])
                 ->count(),
-            'count_j7'         => Echeance::where('statut', 'actif')
-                ->whereBetween('date_echeance', [now(), now()->addDays(7)])
+            'count_j7'         => (clone $activeDeadlines)
+                ->whereBetween('date_echeance', [$today->toDateString(), $today->copy()->addDays(7)->toDateString()])
                 ->count(),
-            'count_today'      => Echeance::where('statut', 'actif')
-                ->whereDate('date_echeance', now())
+            'count_today'      => (clone $activeDeadlines)->where('date_echeance', $today->toDateString())->count(),
+            'count_expired'    => Echeance::query()->expired()
+                ->orWhere(fn ($query) => $query->active()->where('date_echeance', '<', $today->toDateString()))
                 ->count(),
-            'count_expired'    => Echeance::where('statut', 'expiré')->count(),
             'echeances_list'   => Echeance::with(['client', 'vehicle', 'document'])
-                ->orderBy('date_echeance', 'asc')
-                ->paginate(10),
-            'latest_clients'   => User::where('role', 'client')
-                ->latest()
-                ->take(5)
-                ->get(),
+                ->whereIn('statut', ['actif', 'expiré'])
+                ->where('date_echeance', '<=', $today->copy()->addDays(30)->toDateString())
+                ->orderByRaw("CASE WHEN statut = 'actif' AND date_echeance >= ? THEN 0 ELSE 1 END", [$today->toDateString()])
+                ->orderBy('date_echeance')->orderBy('id')
+                ->paginate(5)->appends($filters)->fragment('echeances-prioritaires'),
             'service_request_summary' => [
                 'open' => ServiceRequest::query()
                     ->whereIn('status', $openRequestStatuses)
@@ -52,24 +83,20 @@ class DashboardService
                 'pending' => ServiceRequest::query()
                     ->where('status', ServiceRequest::STATUS_PENDING)
                     ->count(),
-                'quoted' => ServiceRequest::query()
-                    ->where('status', ServiceRequest::STATUS_QUOTED)
-                    ->count(),
                 'in_progress' => ServiceRequest::query()
                     ->where('status', ServiceRequest::STATUS_IN_PROGRESS)
                     ->count(),
-                'unassigned' => ServiceRequest::query()
-                    ->whereIn('status', $openRequestStatuses)
-                    ->whereNull('partner_id')
-                    ->count(),
             ],
             'latest_service_requests' => ServiceRequest::query()
-                ->with(['client', 'vehicle', 'partner'])
+                ->with(['client', 'partner', 'publicServiceRequest'])
                 ->whereIn('status', $openRequestStatuses)
-                ->latest()
-                ->take(4)
+                ->orderByRaw('CASE status WHEN ? THEN 0 WHEN ? THEN 1 ELSE 2 END', [
+                    ServiceRequest::STATUS_PENDING,
+                    ServiceRequest::STATUS_IN_PROGRESS,
+                ])
+                ->oldest()->orderBy('id')
+                ->take(5)
                 ->get(),
-            'charts'           => $this->getAdminChartData(),
         ];
     }
 
@@ -81,10 +108,14 @@ class DashboardService
         $stepStartedAt = hrtime(true);
         $vehicles = $user->vehicles()
             ->with([
-                'documents',
+                'documents' => fn ($query) => $query->where('user_id', $user->id),
                 'reminders' => fn ($query) => $query->orderBy('due_date', 'asc'),
             ])
             ->get();
+        $approvedVehicleId = $user->approvedCommercialSubmission()->value('vehicle_id');
+        $activeVehicles = $vehicles->where('statut', 'actif')
+            ->sortByDesc(fn (Vehicle $vehicle) => $vehicle->id == $approvedVehicleId)->values();
+        $vehicleForDocument = $activeVehicles->first(fn (Vehicle $vehicle) => $vehicle->documents->where('status', '!=', 'archived')->isEmpty());
         $this->logDashboardStep('vehicles:loaded', $user, [
             'duration_ms' => $this->elapsedMilliseconds($stepStartedAt),
             'count' => $vehicles->count(),
@@ -103,8 +134,10 @@ class DashboardService
         ]);
 
         $stepStartedAt = hrtime(true);
-        $documentsNeedingAction = $documents
+        $documentsNeedingAction = $activeVehicles->flatMap(fn (Vehicle $vehicle) => Document::currentByVehicleType($vehicle->documents)
+            ->map(fn (Document $document) => $document->setRelation('vehicle', $vehicle))->values())
             ->filter(fn (Document $document) => in_array($document->computed_status, ['expired', 'expiring_soon'], true))
+            ->sortBy(fn (Document $document) => $document->expiry_date?->timestamp ?? PHP_INT_MAX)
             ->values();
         $this->logDashboardStep('documents:needing-action', $user, [
             'duration_ms' => $this->elapsedMilliseconds($stepStartedAt),
@@ -118,6 +151,15 @@ class DashboardService
             ->with(['reminder.document', 'reminder.vehicle'])
             ->latest()
             ->get();
+        $readyQuote = $user->serviceRequests()->where('status', ServiceRequest::STATUS_QUOTED)
+            ->where(fn (Builder $query) => $query->where('amount', '>', 0)->orWhere(fn (Builder $included) => $included
+                ->where('amount', 0)->whereNotNull('quote_plan_label')->where('quote_service_fee', 0)))
+            ->oldest()->orderBy('id')->first();
+        $ongoingRequests = $user->serviceRequests()->whereIn('status', [
+            ServiceRequest::STATUS_PENDING,
+            ServiceRequest::STATUS_QUOTED,
+            ServiceRequest::STATUS_IN_PROGRESS,
+        ])->latest()->orderByDesc('id')->limit(3)->get();
         $this->logDashboardStep('payments:loaded', $user, [
             'duration_ms' => $this->elapsedMilliseconds($stepStartedAt),
             'count' => $pendingPayments->count(),
@@ -164,15 +206,27 @@ class DashboardService
 
         $result = [
             'vehicles'                  => $vehicles,
+            'vehicle_summaries'         => $activeVehicles
+                ->map(fn (Vehicle $vehicle) => [
+                    'vehicle' => $vehicle,
+                    'deadline_documents' => Document::currentByVehicleType(
+                        $vehicle->documents,
+                    )->only(['assurance', 'tvm', 'visite_technique']),
+                ]),
+            'approved_vehicle_id'       => $approvedVehicleId,
+            'vehicle_for_document'      => $vehicleForDocument,
+            'ready_quote'               => $readyQuote,
+            'ongoing_requests'          => $ongoingRequests,
             'vehicles_needing_attention' => $vehiclesNeedingAttention,
             'upcoming_echeances'        => $upcomingEcheances,
             'documents_needing_action'  => $documentsNeedingAction,
             'pending_payments'          => $pendingPayments,
             'subscription_card'         => $this->subscriptionService->buildVirtualCard($user),
             'primary_action_kind'       => $this->resolveClientPrimaryActionKind(
-                $vehicles,
-                $documents,
+                $activeVehicles,
+                $vehicleForDocument,
                 $documentsNeedingAction,
+                $readyQuote,
                 $pendingPayments,
             ),
             'action_summary'            => [
@@ -200,66 +254,94 @@ class DashboardService
 
     private function resolveClientPrimaryActionKind(
         Collection $vehicles,
-        Collection $documents,
+        ?Vehicle $vehicleForDocument,
         Collection $documentsNeedingAction,
+        ?ServiceRequest $readyQuote,
         Collection $pendingPayments,
     ): string {
-        if ($vehicles->isEmpty()) {
-            return 'add_vehicle';
-        }
-
-        if ($documents->isEmpty()) {
-            return 'add_document';
-        }
-
         if ($documentsNeedingAction->isNotEmpty()) {
             return 'renew_documents';
+        }
+
+        if ($readyQuote !== null) {
+            return 'review_quote';
         }
 
         if ($pendingPayments->isNotEmpty()) {
             return 'review_payments';
         }
 
+        if ($vehicles->isEmpty()) {
+            return 'add_vehicle';
+        }
+
+        if ($vehicleForDocument !== null) {
+            return 'add_document';
+        }
+
         return 'follow_vehicles';
     }
 
-    private function getAdminChartData(): array
+    private function getAdminActivity(AdminDashboardPeriod $period): array
     {
-        $months = collect(range(5, 0))->map(fn (int $i) => now()->subMonths($i));
-
-        $monthlyVehicles = $months->map(
-            fn ($m) => Vehicle::whereYear('created_at', $m->year)
-                ->whereMonth('created_at', $m->month)
-                ->count()
-        );
-
-        $monthlyClients = $months->map(
-            fn ($m) => User::where('role', 'client')
-                ->whereYear('created_at', $m->year)
-                ->whereMonth('created_at', $m->month)
-                ->count()
-        );
-
-        $monthlyPayments = $months->map(
-            fn ($m) => (int) Payment::where('status', 'completed')
-                ->whereYear('created_at', $m->year)
-                ->whereMonth('created_at', $m->month)
-                ->sum('amount')
-        );
-
-        $docValid = Document::query()->validComputed()->count();
-        $docExpiring = Document::query()->expiringSoon()->count();
-        $docExpired = Document::query()->expired()->count();
+        $buckets = $period->chartBuckets();
+        $clients = $this->activityCounts(User::where('role', 'client'), $buckets);
+        $vehicles = $this->activityCounts(Vehicle::query(), $buckets);
+        $accountRequests = $this->activityCounts(ServiceRequest::whereNull('public_service_request_id'), $buckets);
+        $publicRequests = $this->activityCounts(PublicServiceRequest::query(), $buckets);
+        $requests = array_map(fn (int $account, int $public): int => $account + $public, $accountRequests, $publicRequests);
+        $payments = $this->bucketedActivity($this->confirmedAdminPayments(), 'COALESCE(paid_at, created_at)', $buckets)
+            ->selectRaw('COUNT(*) AS total, SUM(amount) AS gross')->get()->keyBy('bucket');
+        $gross = array_map(fn (int $bucket): float => (float) ($payments->get($bucket)->gross ?? 0), array_keys($buckets));
 
         return [
-            'labels'           => $months->map(fn ($m) => $m->locale('fr')->isoFormat('MMM YY'))->values()->toArray(),
-            'monthly_vehicles' => $monthlyVehicles->values()->toArray(),
-            'monthly_clients'  => $monthlyClients->values()->toArray(),
-            'monthly_payments' => $monthlyPayments->values()->toArray(),
-            'doc_valid'        => $docValid,
-            'doc_expiring'     => $docExpiring,
-            'doc_expired'      => $docExpired,
+            'summary' => [
+                'clients' => array_sum($clients),
+                'vehicles' => array_sum($vehicles),
+                'requests' => array_sum($requests),
+                'documents' => Document::query()->where('created_at', '>=', $period->start->utc())
+                    ->where('created_at', '<', $period->end->addDay()->utc())->count(),
+                'payments' => (int) $payments->sum('total'),
+                'gross' => round(array_sum($gross), 2),
+            ],
+            'charts' => [
+                'labels' => array_column($buckets, 'label'),
+                'new_clients' => $clients,
+                'new_vehicles' => $vehicles,
+                'new_requests' => $requests,
+                'gross_payments' => $gross,
+            ],
         ];
+    }
+
+    private function activityCounts(Builder $query, array $buckets): array
+    {
+        $counts = $this->bucketedActivity($query, 'created_at', $buckets)
+            ->selectRaw('COUNT(*) AS total')->pluck('total', 'bucket');
+
+        return array_map(fn (int $bucket): int => (int) $counts->get($bucket, 0), array_keys($buckets));
+    }
+
+    private function bucketedActivity(Builder $query, string $dateColumn, array $buckets): Builder
+    {
+        $cases = $bindings = [];
+        // The range in WHERE excludes later rows, so each CASE only needs its upper bound.
+        foreach ($buckets as $index => $bucket) {
+            $cases[] = "WHEN $dateColumn < ? THEN $index";
+            $bindings[] = $bucket['end'];
+        }
+
+        return $query->whereRaw("$dateColumn >= ? AND $dateColumn < ?", [$buckets[0]['start'], end($bindings)])
+            ->selectRaw('CASE '.implode(' ', $cases).' END AS bucket', $bindings)
+            ->groupBy('bucket');
+    }
+
+    private function confirmedAdminPayments(): Builder
+    {
+        return Payment::query()->where('currency', 'XOF')
+            ->where(fn ($query) => $query->whereNull('gateway_environment')->orWhere('gateway_environment', 'live'))
+            ->where(fn ($query) => $query->where('status', 'completed')
+                ->orWhere(fn ($query) => $query->whereIn('status', ['approved', 'refunded'])->whereNotNull('paid_at')));
     }
 
     /**

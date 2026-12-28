@@ -21,6 +21,7 @@ class DocumentExpiryReminder extends Mailable implements ShouldQueue
         public Document $document,
         public int $daysRemaining
     ) {
+        $this->locale('fr');
     }
 
     /**

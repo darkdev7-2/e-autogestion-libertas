@@ -6,6 +6,7 @@ use App\Http\Requests\HandlePaymentWebhookRequest;
 use App\Http\Requests\RefundPaymentRequest;
 use App\Http\Requests\StorePaymentRequest;
 use App\Models\Payment;
+use App\Models\ServiceRequest;
 use App\Services\PaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,16 +30,29 @@ class PaymentController extends Controller
         $this->authorize('create', Payment::class);
 
         $validated = $request->validated();
-        $result = $this->paymentService->initiate(
-            user: $request->user(),
-            amount: (float) $validated['amount'],
-            description: $validated['description'],
-            gatewayName: $validated['gateway'],
-            callbackUrl: $validated['callback_url'],
-            cancelUrl: $validated['cancel_url'],
-            reminderId: $validated['reminder_id'] ?? null,
-            currency: $validated['currency'] ?? 'XOF',
-        );
+        $quote = null;
+        if (isset($validated['service_request_id'])) {
+            $quote = $request->user()->serviceRequests()->findOrFail($validated['service_request_id']);
+            $this->authorize('pay', $quote);
+        }
+        try {
+            $result = $this->paymentService->initiate(
+                user: $request->user(),
+                amount: (float) ($quote?->amount ?? $validated['amount']),
+                description: $quote instanceof ServiceRequest
+                    ? __('Paiement du devis :reference', ['reference' => $quote->referenceNumber()])
+                    : $validated['description'],
+                gatewayName: $validated['gateway'],
+                callbackUrl: $validated['callback_url'],
+                cancelUrl: $validated['cancel_url'],
+                reminderId: $quote === null ? ($validated['reminder_id'] ?? null) : null,
+                serviceRequestId: $quote?->id,
+                currency: $quote !== null ? 'XOF' : ($validated['currency'] ?? 'XOF'),
+                metadata: ['fedapay_payment_method' => $validated['payment_method']],
+            );
+        } catch (\RuntimeException) {
+            return response()->json(['message' => __('Unable to start payment right now. Please try again later.')], 503);
+        }
 
         return response()->json([
             'payment' => $result['payment'],
@@ -72,25 +86,19 @@ class PaymentController extends Controller
         ]);
     }
 
-    public function webhook(HandlePaymentWebhookRequest $request, string $gateway): JsonResponse
+    public function webhook(HandlePaymentWebhookRequest $request, string $gateway, ?string $environment = null): JsonResponse
     {
-        $rawPayload = (string) $request->getContent();
-        $signature = $this->resolveSignature($request, $gateway);
-
-        $this->paymentService->handleWebhook(
-            gatewayName: $gateway,
-            payload: $request->all(),
-            rawPayload: $rawPayload,
-            signature: $signature
-        );
+        try {
+            $this->paymentService->handleWebhook(
+                (string) $request->getContent(), (string) $request->header('X-FEDAPAY-SIGNATURE', ''), $environment,
+            );
+        } catch (\InvalidArgumentException) {
+            return response()->json(['message' => 'Notification FedaPay invalide.'], 400);
+        } catch (\RuntimeException) {
+            return response()->json(['message' => 'Vérification FedaPay indisponible.'], 503);
+        }
 
         return response()->json(['status' => 'ok']);
     }
 
-    private function resolveSignature(Request $request, string $gateway): string
-    {
-        return $gateway === 'fedapay'
-            ? (string) $request->header('X-FEDAPAY-SIGNATURE', '')
-            : '';
-    }
 }

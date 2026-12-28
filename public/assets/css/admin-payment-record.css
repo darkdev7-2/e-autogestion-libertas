@@ -1,0 +1,310 @@
+.payment-record {
+    --payment-panel-padding: clamp(1rem, 2.4vw, 1.375rem);
+    display: grid;
+    gap: 1rem;
+    container-type: inline-size;
+    max-width: 72rem;
+    margin-bottom: 1.5rem;
+    overflow-wrap: anywhere;
+}
+
+.payment-record [hidden] {
+    display: none;
+}
+
+.payment-totals {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .25rem;
+    margin: 0;
+    padding: .75rem;
+}
+
+.payment-totals-with-refunds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.payment-totals-with-refunds > :first-child {
+    grid-column: 1 / -1;
+}
+
+.payment-totals > div {
+    min-width: 0;
+    padding: .75rem;
+}
+
+.payment-totals dt,
+.payment-facts dt,
+.payment-reference > span {
+    color: var(--admin-muted);
+    font-size: .8125rem;
+    font-weight: 500;
+}
+
+.payment-totals dd {
+    margin: .125rem 0 0;
+    color: var(--admin-ink);
+    font-size: clamp(1.125rem, 2.1vw, 1.625rem);
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+    line-height: 1.25;
+}
+
+.payment-net {
+    border-radius: 9px;
+    background: var(--admin-tint);
+}
+
+.payment-net dd {
+    color: var(--admin-link);
+}
+
+.payment-reference-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem 1.5rem;
+    padding: .75rem var(--payment-panel-padding);
+    border-top: 1px solid var(--admin-border);
+}
+
+.payment-provider {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+}
+
+.payment-provider strong {
+    display: block;
+    line-height: 1.25;
+}
+
+.payment-provider small,
+.payment-copy-status {
+    color: var(--admin-muted);
+    font-size: .8125rem;
+}
+
+.payment-reference {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem .625rem;
+    min-width: 0;
+}
+
+.payment-reference > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem .625rem;
+    min-width: 0;
+}
+
+.payment-reference code {
+    color: var(--admin-ink);
+    overflow-wrap: anywhere;
+}
+
+.payment-reference .btn:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+}
+
+.payment-record-panel {
+    padding: var(--payment-panel-padding);
+}
+
+.payment-record-heading {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    margin: 0 0 .875rem;
+    font-size: 1.0625rem;
+    font-weight: 600;
+}
+
+.payment-record-heading .admin-record-icon,
+.payment-provider .admin-record-icon {
+    width: 2rem;
+    height: 2rem;
+}
+
+.payment-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .625rem;
+    margin-bottom: .75rem;
+}
+
+.payment-panel-head .payment-record-heading {
+    margin: 0;
+}
+
+.payment-form-help,
+.payment-fact-note {
+    color: var(--admin-muted);
+    font-size: .875rem;
+}
+
+.payment-form-help {
+    margin: 0 0 .875rem;
+}
+
+.payment-reconciliation-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem 1rem;
+}
+
+.payment-reconciliation-fields .form-label {
+    font-weight: 500;
+}
+
+.payment-reconciliation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-top: .875rem;
+}
+
+.payment-reconciliation-actions > button {
+    min-height: 40px;
+    margin-inline-start: auto;
+}
+
+.payment-net-preview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem .75rem;
+    align-items: center;
+    color: var(--admin-muted);
+    font-size: .875rem;
+}
+
+.payment-net-preview output {
+    color: var(--admin-link);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.payment-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem 1rem;
+    margin: 0;
+}
+
+.payment-facts dd {
+    margin: .125rem 0 0;
+    font-weight: 500;
+}
+
+.payment-fact-full {
+    grid-column: 1 / -1;
+}
+
+.payment-fact-full dd {
+    white-space: pre-line;
+}
+
+.payment-disclosure {
+    margin-top: 1rem;
+    border-top: 1px solid var(--admin-border);
+}
+
+.payment-disclosure > summary {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: -.5rem;
+    color: var(--admin-link);
+    font-size: .9375rem;
+    font-weight: 500;
+    list-style: none;
+    cursor: pointer;
+}
+
+.payment-disclosure > summary::-webkit-details-marker {
+    display: none;
+}
+
+.payment-disclosure > summary::after {
+    width: .5rem;
+    height: .5rem;
+    margin-inline-start: auto;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    content: "";
+    flex-shrink: 0;
+    transform: translateY(-2px) rotate(45deg);
+}
+
+.payment-disclosure[open] > summary {
+    margin-bottom: .5rem;
+}
+
+.payment-disclosure[open] > summary::after {
+    transform: translateY(2px) rotate(225deg);
+}
+
+.payment-disclosure > summary:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid var(--admin-accent);
+    outline-offset: 2px;
+}
+
+.payment-history-count {
+    padding: .125rem .5rem;
+    border-radius: 1rem;
+    background: var(--admin-tint);
+    font-size: .75rem;
+}
+
+.payment-history {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.payment-history li {
+    padding: .625rem 0;
+    border-top: 1px solid var(--admin-border);
+}
+
+.payment-history p {
+    margin: .125rem 0 0;
+}
+
+@container (min-width: 37rem) {
+    .payment-totals-with-refunds {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .payment-totals-with-refunds > :first-child {
+        grid-column: auto;
+    }
+
+    .payment-reconciliation-fields {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+
+    .payment-facts {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 25rem) {
+    .payment-reconciliation-actions > button,
+    .payment-panel-head form,
+    .payment-panel-head .btn {
+        width: 100%;
+    }
+}

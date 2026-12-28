@@ -14,18 +14,16 @@ class StorePaymentRequest extends FormRequest
         $payload = [
             'description' => Str::squish((string) $this->input('description', '')),
             'gateway' => Str::lower(trim((string) $this->input('gateway', 'fedapay'))),
-            'payment_method' => Str::lower(trim((string) $this->input('payment_method', 'card'))),
             'callback_url' => trim((string) $this->input('callback_url', '')),
             'cancel_url' => trim((string) $this->input('cancel_url', '')),
             'currency' => strtoupper(trim((string) $this->input('currency', 'XOF'))),
         ];
 
         if ($this->routeIs('client.payments.store')) {
-            $payload = array_merge($payload, [
-                'callback_url' => route('client.payments.success'),
-                'cancel_url' => route('client.payments.cancelled'),
-                'currency' => strtoupper(trim((string) $this->input('currency', 'XOF'))),
-            ]);
+            $payload['callback_url'] = route('client.payments.success');
+            $payload['cancel_url'] = route('client.payments.cancelled');
+        } else {
+            $payload['payment_method'] = Str::lower(trim((string) $this->input('payment_method', 'card')));
         }
 
         $this->merge($payload);
@@ -38,14 +36,17 @@ class StorePaymentRequest extends FormRequest
 
     public function rules(): array
     {
+        $linkedQuote = $this->filled('service_request_id');
+
         return [
-            'amount' => ['required', 'numeric', 'min:1'],
-            'description' => ['required', 'string', 'max:255'],
+            'amount' => $linkedQuote ? ['exclude'] : ['required', 'integer', 'min:1', 'max:99999999'],
+            'description' => $linkedQuote ? ['exclude'] : ['required', 'string', 'max:255'],
             'gateway' => ['required', 'string', Rule::in(['fedapay'])],
-            'payment_method' => ['required', 'string', Rule::in(['mtn_open', 'moov', 'card'])],
+            'payment_method' => $this->routeIs('client.payments.store')
+                ? ['exclude'] : ['required', 'string', Rule::in(['mtn_open', 'moov', 'card'])],
             'callback_url' => ['required', 'url', 'max:2048'],
             'cancel_url' => ['required', 'url', 'max:2048'],
-            'currency' => ['nullable', 'string', 'size:3'],
+            'currency' => ['nullable', Rule::in(['XOF'])],
             'reminder_id' => ['nullable', 'integer', 'exists:reminders,id'],
             'service_request_id' => ['nullable', 'integer', Rule::exists('service_requests', 'id')->where('user_id', $this->user()?->id)],
         ];

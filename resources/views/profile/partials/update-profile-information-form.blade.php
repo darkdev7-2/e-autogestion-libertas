@@ -12,8 +12,8 @@
 
         {{-- Email --}}
         <div class="col-12">
-            <label for="email" class="form-label fw-bold">{{ __('Email') }} <span class="text-danger">*</span></label>
-            <input id="email" type="email" name="email" value="{{ old('email', $user->email) }}" required autocomplete="username" class="form-control {{ $errors->has('email') ? 'is-invalid' : '' }}">
+            <label for="email" class="form-label fw-bold">{{ $user->usesPhoneAccess() ? __('client_phone.optional_email') : __('Email') }}</label>
+            <input id="email" type="email" name="email" value="{{ old('email', $user->email) }}" @required(! $user->usesPhoneAccess()) autocomplete="username" class="form-control {{ $errors->has('email') ? 'is-invalid' : '' }}">
             @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
 
         </div>
@@ -21,23 +21,26 @@
         {{-- Téléphone --}}
         <div class="col-md-6">
             <label for="phone" class="form-label fw-bold">{{ __('Téléphone') }} <span class="text-danger">*</span></label>
-            <input id="phone" type="text" name="phone" value="{{ old('phone', $user->phone) }}" required autocomplete="tel" class="form-control {{ $errors->has('phone') ? 'is-invalid' : '' }}" placeholder="+229 97 00 00 00">
+            <input id="phone" type="text" name="phone" value="{{ old('phone', $user->phone) }}" required @readonly($user->usesPhoneAccess()) autocomplete="tel" class="form-control {{ $errors->has('phone') ? 'is-invalid' : '' }}" placeholder="+229 01 97 00 00 00">
+            @if ($user->usesPhoneAccess())
+                <div class="form-text">{{ __('client_phone.change_phone') }}</div>
+            @endif
             @error('phone')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
 
-        {{-- Ville --}}
-        <div class="col-md-6">
-            <label for="city" class="form-label fw-bold">{{ __('Ville') }}</label>
-            <input id="city" type="text" name="city" value="{{ old('city', $user->client->ville ?? '') }}" class="form-control {{ $errors->has('city') ? 'is-invalid' : '' }}" placeholder="Cotonou, Porto-Novo…">
-            @error('city')<div class="invalid-feedback">{{ $message }}</div>@enderror
-        </div>
+        @unless ($user->isCommercialUser())
+            <div class="col-md-6">
+                <label for="city" class="form-label fw-bold">{{ __('Ville') }}</label>
+                <input id="city" type="text" name="city" value="{{ old('city', $user->client->ville ?? '') }}" class="form-control {{ $errors->has('city') ? 'is-invalid' : '' }}" placeholder="Cotonou, Porto-Novo…">
+                @error('city')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
 
-        {{-- Adresse --}}
-        <div class="col-12">
-            <label for="address" class="form-label fw-bold">{{ __('Adresse complète') }}</label>
-            <input id="address" type="text" name="address" value="{{ old('address', $user->client->adresse ?? '') }}" class="form-control {{ $errors->has('address') ? 'is-invalid' : '' }}" placeholder="Quartier, rue…">
-            @error('address')<div class="invalid-feedback">{{ $message }}</div>@enderror
-        </div>
+            <div class="col-12">
+                <label for="address" class="form-label fw-bold">{{ __('Adresse complète') }}</label>
+                <input id="address" type="text" name="address" value="{{ old('address', $user->client->adresse ?? '') }}" class="form-control {{ $errors->has('address') ? 'is-invalid' : '' }}" placeholder="Quartier, rue…">
+                @error('address')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+        @endunless
     </div>
 
     <div class="d-flex align-items-center gap-3">

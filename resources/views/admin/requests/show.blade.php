@@ -1,238 +1,221 @@
 @extends('layouts.admin')
 
-@section('title', __('Prestation') . ' ' . $serviceRequest->referenceNumber())
-@section('header', 'Détails de la Prestation')
+@section('header', __('Prestation :reference', ['reference' => $serviceRequest->referenceNumber()]))
+
+@section('breadcrumb')
+    <x-breadcrumb :items="[
+        ['label' => __('Prestations'), 'url' => route('admin.requests.index')],
+        ['label' => $serviceRequest->referenceNumber()],
+    ]" />
+@endsection
+
+@section('page-actions')
+    <x-request.status-badge :status="$serviceRequest->status" :no-charge="$serviceRequest->hasNoChargeQuote()" />
+    @if ($serviceRequest->partner_started_at)
+        <span class="admin-record-meta">{{ __('partner_requests.started_on', ['date' => $serviceRequest->partner_started_at->timezone(config('libertas.timezone_display'))->format('d/m/Y H:i')]) }}</span>
+    @endif
+@endsection
+
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-request-record.css') }}?v={{ filemtime(public_path('assets/css/admin-request-record.css')) }}">
+@endpush
 
 @section('content')
-@php
-    $publicSource = $serviceRequest->publicServiceRequest;
-    $nextStep = match ($serviceRequest->status) {
-        \App\Models\ServiceRequest::STATUS_PENDING => __('Le dossier attend encore un devis clair et, si besoin, une affectation partenaire explicite.'),
-        \App\Models\ServiceRequest::STATUS_QUOTED => __('Le devis est parti, le blocage actuel se situe côté paiement client.'),
-        \App\Models\ServiceRequest::STATUS_IN_PROGRESS => __('Le règlement est confirmé, il reste à piloter l’exécution puis la clôture.'),
-        \App\Models\ServiceRequest::STATUS_COMPLETED => __('Le dossier est terminé et n’appelle plus d’action opérationnelle.'),
-        default => __('Le dossier reste hors circuit tant qu’aucune réouverture n’est décidée.'),
-    };
+    @php
+        $publicSource = $serviceRequest->publicServiceRequest;
+        $client = $serviceRequest->client;
+        $vehicle = $serviceRequest->vehicle;
+        $status = $serviceRequest->status;
+        $awaitingCustomer = $status === \App\Models\ServiceRequest::STATUS_QUOTED;
+        $hasQuote = $serviceRequest->amount !== null;
+        $noCharge = $serviceRequest->hasNoChargeQuote();
+        $payable = $serviceRequest->hasPayableQuote();
+        $canQuote = auth()->user()->can('quote', $serviceRequest);
+        $canComplete = auth()->user()->can('complete', $serviceRequest);
+        $hasPublicAccess = $serviceRequest->hasPublicAccess();
+        $actionTitle = match (true) {
+            $canQuote => __('Émettre un devis'),
+            $awaitingCustomer && !$noCharge => __('Paiement du devis'),
+            $canComplete => __('Traitement de la prestation'),
+            $hasQuote => __('Devis enregistré'),
+            default => null,
+        };
 
-    $contactName = $serviceRequest->publicContactName() ?? __('Visiteur public');
-    $contactDetails = trim(collect([
-        $serviceRequest->publicContactEmail(),
-        $serviceRequest->publicContactPhone(),
-    ])->filter()->implode(' · '));
+        $contactName = $serviceRequest->publicContactName()
+            ?? ($serviceRequest->user_id === null ? __('Visiteur public') : __('Demandeur indisponible'));
+        $email = $serviceRequest->publicContactEmail();
+        $phone = $serviceRequest->publicContactPhone();
+        $model = trim(($vehicle?->make ?? $publicSource?->vehicle_make).' '.($vehicle?->model ?? $publicSource?->vehicle_model));
+        $registration = $vehicle?->immatriculation ?? $publicSource?->immatriculation;
+        $vehicleLabel = collect([$serviceRequest->vehicleTypeLabel(), $registration, $model])->filter()->implode(' · ') ?: __('Non rattaché');
+        $partnerLabel = $serviceRequest->partner?->name ?? __('Gestion interne AutoSûr');
+        $requestedSlot = collect([
+            $publicSource?->requested_date?->format('d/m/Y'),
+            $publicSource?->requested_time?->format('H:i'),
+        ])->filter()->implode(' · ');
+        $pickupLabel = match ($publicSource?->pickup_mode) {
+            \App\Models\PublicServiceRequest::PICKUP_DROPOFF => __('Dépôt'),
+            \App\Models\PublicServiceRequest::PICKUP_AUTOSUR => __('Récupération AutoSûr'),
+            \App\Models\PublicServiceRequest::PICKUP_CALLBACK => __('Rappel d’abord'),
+            default => __('À confirmer'),
+        };
 
-    $vehicleSummary = $serviceRequest->vehicle
-        ? trim($serviceRequest->vehicle->make . ' ' . $serviceRequest->vehicle->model)
-        : '';
+        $latestPayment = $serviceRequest->payments->first();
+        $paymentDate = $latestPayment?->paid_at ?? $latestPayment?->created_at;
+        $paymentStatusLabel = match ($latestPayment?->status) {
+            'pending' => __('Paiement en attente'),
+            'approved' => __('Paiement confirmé'),
+            'failed' => __('Paiement en échec'),
+            'cancelled' => __('Paiement annulé'),
+            'refunded' => __('Paiement remboursé'),
+            null => __('Aucun paiement initié'),
+            default => __('État du paiement indisponible'),
+        };
+        $selectedPartner = old('partner_id', $serviceRequest->partner_id);
+    @endphp
 
-    $createdLabel = $serviceRequest->created_at?->format('d/m/Y à H:i') ?? __('Date indisponible');
-    $amountLabel = $serviceRequest->amount
-        ? number_format($serviceRequest->amount, 0, ',', ' ') . ' FCFA'
-        : __('Montant à définir');
-    $partnerLabel = $serviceRequest->partner?->name ?? __('Aucun partenaire assigné');
-    $publicDossierUrl = $serviceRequest->hasPublicAccess()
-        ? route('public.technical-visit.dossier.show', $serviceRequest->public_access_token)
-        : null;
-    $publicPaymentUrl = $serviceRequest->hasPublicAccess()
-        ? route('public.technical-visit.dossier.payment', $serviceRequest->public_access_token)
-        : null;
-    $serviceRequestRouteKey = request()->route('serviceRequest') ?? request()->route('request') ?? $serviceRequest->getRouteKey();
-    $serviceRequestRouteKey = $serviceRequestRouteKey instanceof \App\Models\ServiceRequest
-        ? $serviceRequestRouteKey->getRouteKey()
-        : $serviceRequestRouteKey;
-    $assignUrl = route('admin.requests.assign', ['serviceRequest' => $serviceRequestRouteKey]);
-    $quoteUrl = route('admin.requests.quote', ['serviceRequest' => $serviceRequestRouteKey]);
-    $remindPaymentUrl = route('admin.requests.remind-payment', ['serviceRequest' => $serviceRequestRouteKey]);
-    $completeUrl = route('admin.requests.complete', ['serviceRequest' => $serviceRequestRouteKey]);
-    $destroyUrl = route('admin.requests.destroy', ['serviceRequest' => $serviceRequestRouteKey]);
-    $requestedSlot = trim(collect([
-        $publicSource?->requested_date?->format('d/m/Y'),
-        $publicSource?->requested_time?->format('H:i'),
-    ])->filter()->implode(' · '));
-    $publicSourceReference = $publicSource?->referenceNumber();
-    if ($publicSourceReference === null && $serviceRequest->public_service_request_id !== null) {
-        $publicSourceReference = 'PUB-' . str_pad((string) $serviceRequest->public_service_request_id, 6, '0', STR_PAD_LEFT);
-    }
-    $pickupShortLabels = [
-        \App\Models\PublicServiceRequest::PICKUP_DROPOFF => __('Dépôt'),
-        \App\Models\PublicServiceRequest::PICKUP_AUTOSUR => __('Récupération AutoSûr'),
-        \App\Models\PublicServiceRequest::PICKUP_CALLBACK => __('Rappel d’abord'),
-    ];
-    $latestPayment = $serviceRequest->payments->first();
-    $paymentStatusLabels = [
-        'pending' => __('Paiement en attente'),
-        'approved' => __('Paiement confirmé'),
-        'failed' => __('Paiement en échec'),
-        'cancelled' => __('Paiement annulé'),
-        'refunded' => __('Paiement remboursé'),
-    ];
-    $paymentStatusLabel = $latestPayment
-        ? ($paymentStatusLabels[$latestPayment->status] ?? $latestPayment->status)
-        : __('Aucun paiement initié');
-    $paymentContext = $latestPayment?->paid_at?->format('d/m/Y à H:i')
-        ?? $latestPayment?->created_at?->format('d/m/Y à H:i')
-        ?? __('Aucune activité paiement');
-    $assignmentContext = $serviceRequest->partner
-        ? __('Le dossier est actuellement transmis à :name.', ['name' => $serviceRequest->partner->name])
-        : __('Le dossier reste géré en interne tant qu’aucun partenaire n’est assigné.');
-@endphp
+    <div class="request-record">
+        @if(session('success'))
+            <x-ui.flash class="mb-3" type="success" :message="session('success')" />
+        @endif
+        @if(session('error'))
+            <x-ui.flash class="mb-3" type="error" :message="session('error')" />
+        @endif
 
-@if(session('success'))
-    <x-ui.flash class="mb-4" type="success" :message="session('success')" />
-@endif
+        <div class="request-record-grid">
+            @if($actionTitle)
+                <section class="admin-card request-record-panel request-record-action" aria-labelledby="request-next-title">
+                    <h2 id="request-next-title">
+                        <span class="admin-record-icon"><i class="bi bi-{{ $canQuote ? 'file-earmark-text' : ($payable ? 'credit-card' : 'check2-square') }}" aria-hidden="true"></i></span>
+                        {{ $actionTitle }}
+                    </h2>
 
-@if(session('error'))
-    <x-ui.flash class="mb-4" type="error" :message="session('error')" />
-@endif
+                    @if($canQuote)
+                        <x-input-error :messages="$errors->get('catalog_version')" />
+                        @if($quoteOptions === [] && $requiresCatalog)
+                            <p class="alert alert-warning mb-0">{{ __('Aucun tarif publié pour cette démarche.') }}</p>
+                        @else
+                            <form action="{{ route('admin.requests.quote', $serviceRequest) }}" method="POST" class="request-record-form">
+                                @csrf
+                                <input type="hidden" name="catalog_version" value="{{ $quoteCatalogVersion }}">
 
-<div class="card content-card autosur-public-request-workbench border-0 shadow-sm">
-    <div class="card-body p-0">
-        <div class="autosur-public-request-head">
-            <div class="autosur-public-request-summary">
-                <p class="autosur-request-kicker mb-2">{{ __('Prestations') }}</p>
-                <h2 class="autosur-public-request-title">{{ __('Demande') . ' ' . $serviceRequest->referenceNumber() }}</h2>
-                <p class="autosur-public-request-copy">
-                    {{ __('Le dossier est porté par :name.', ['name' => $contactName]) }}
-                    {{ $nextStep }}
-                </p>
-            </div>
+                                @if($quoteOptions !== [])
+                                    <x-request.quote-fields :options="$quoteOptions" :request-type="$serviceRequest->type_prestation" />
+                                @else
+                                    <div>
+                                        <label for="amount" class="form-label">{{ __('Montant du devis (FCFA)') }}</label>
+                                        <input id="amount" type="number" name="amount" required min="1" step="1"
+                                               value="{{ is_scalar(old('amount')) ? old('amount') : '' }}"
+                                               class="form-control @error('amount') is-invalid @enderror">
+                                        <x-input-error :messages="$errors->get('amount')" />
+                                    </div>
+                                @endif
 
-            <div class="autosur-public-request-pills">
-                <x-request.status-badge :status="$serviceRequest->status" />
-                <span class="autosur-public-request-pill">
-                    <x-request.type-label :type="$serviceRequest->type_prestation" />
-                </span>
-                <span class="autosur-public-request-pill autosur-public-request-pill--strong">{{ $amountLabel }}</span>
-                <span class="autosur-public-request-pill">{{ $createdLabel }}</span>
-                <span class="autosur-public-request-pill">{{ $partnerLabel }}</span>
-                @if($publicSourceReference)
-                    <span class="autosur-public-request-pill">{{ $publicSourceReference }}</span>
-                @endif
-            </div>
-        </div>
-
-        <div class="autosur-public-request-grid">
-            <div class="autosur-public-request-main">
-                <section class="autosur-public-request-section">
-                    <div class="autosur-public-request-section__head">
-                        <h3 class="autosur-public-request-section__title">{{ __('Contact et rattachement') }}</h3>
-                        <p class="autosur-public-request-section__copy">{{ __('Les informations utiles pour savoir qui est concerné, sur quel véhicule et par quel partenaire le dossier doit avancer.') }}</p>
-                    </div>
-
-                    <dl class="autosur-public-request-facts">
-                        <div class="autosur-public-request-fact">
-                            <dt>{{ __('Demandeur') }}</dt>
-                            <dd>{{ $contactName }}</dd>
-                        </div>
-
-                        <div class="autosur-public-request-fact">
-                            <dt>{{ __('Coordonnées') }}</dt>
-                            <dd>{{ $contactDetails !== '' ? $contactDetails : __('Sans contact numérique') }}</dd>
-                        </div>
-
-                        <div class="autosur-public-request-fact">
-                            <dt>{{ __('Partenaire en charge') }}</dt>
-                            <dd>{{ $partnerLabel }}</dd>
-                        </div>
-
-                        <div class="autosur-public-request-fact">
-                            <dt>{{ __('Créée le') }}</dt>
-                            <dd>{{ $createdLabel }}</dd>
-                        </div>
-
-                        <div class="autosur-public-request-fact">
-                            <dt>{{ __('Immatriculation') }}</dt>
-                            <dd>{{ $serviceRequest->vehicle?->immatriculation ?? __('Non rattachée') }}</dd>
-                        </div>
-
-                        <div class="autosur-public-request-fact autosur-public-request-fact--full">
-                            <dt>{{ __('Véhicule concerné') }}</dt>
-                            <dd>{{ $vehicleSummary !== '' ? $vehicleSummary : __('Le dossier n’est pas encore relié à un véhicule AutoSûr.') }}</dd>
-                        </div>
-                    </dl>
-                </section>
-
-                @if($publicSource)
-                    <section class="autosur-public-request-section">
-                        <div class="autosur-public-request-section__head">
-                            <h3 class="autosur-public-request-section__title">{{ __('Origine publique du besoin') }}</h3>
-                            <p class="autosur-public-request-section__copy">{{ __('Les données initiales restent visibles ici pour éviter de perdre le créneau souhaité, la logistique et les clarifications prises pendant la qualification.') }}</p>
-                        </div>
-
-                        <dl class="autosur-public-request-facts">
-                            <div class="autosur-public-request-fact">
-                                <dt>{{ __('Référence publique') }}</dt>
-                                <dd>{{ $publicSourceReference }}</dd>
-                            </div>
-
-                            <div class="autosur-public-request-fact">
-                                <dt>{{ __('Créneau demandé') }}</dt>
-                                <dd>{{ $requestedSlot !== '' ? $requestedSlot : __('À confirmer') }}</dd>
-                            </div>
-
-                            <div class="autosur-public-request-fact">
-                                <dt>{{ __('Prise en charge') }}</dt>
-                                <dd>{{ $pickupShortLabels[$publicSource->pickup_mode] ?? __('À confirmer') }}</dd>
-                            </div>
-
-                            <div class="autosur-public-request-fact">
-                                <dt>{{ __('Statut côté qualification') }}</dt>
-                                <dd>{{ __('Dossier converti depuis la file publique') }}</dd>
-                            </div>
-
-                            @if($publicSource->pickup_address)
-                                <div class="autosur-public-request-fact autosur-public-request-fact--full">
-                                    <dt>{{ __('Adresse de récupération') }}</dt>
-                                    <dd>{{ $publicSource->pickup_address }}</dd>
+                                <div class="request-record-buttons">
+                                    <button type="submit" class="btn btn-primary">{{ __('Émettre le devis') }}</button>
                                 </div>
-                            @endif
+                            </form>
+                        @endif
+                    @else
+                        @if($hasQuote)
+                            <x-request.quote-breakdown :service-request="$serviceRequest" />
+                        @endif
 
-                            @if($publicSource->admin_notes)
-                                <div class="autosur-public-request-fact autosur-public-request-fact--full">
-                                    <dt>{{ __('Note de qualification') }}</dt>
-                                    <dd>{{ $publicSource->admin_notes }}</dd>
-                                </div>
-                            @endif
-                        </dl>
-                    </section>
-                @endif
+                        @if($awaitingCustomer && $noCharge)
+                            <p class="request-record-note">{{ __('En attente de confirmation de la prestation par le client.') }}</p>
+                        @elseif($awaitingCustomer && !$payable)
+                            <p class="alert alert-warning mb-0">{{ __('Le montant du devis est indisponible.') }}</p>
+                        @endif
 
-                <section class="autosur-public-request-section">
-                    <div class="autosur-public-request-section__head">
-                        <h3 class="autosur-public-request-section__title">{{ __('Demande formulée') }}</h3>
-                        <p class="autosur-public-request-section__copy">{{ __('Le besoin exprimé par le client ou le visiteur, sans dilution dans des sous-blocs secondaires.') }}</p>
-                    </div>
+                        @if($payable)
+                            <x-input-error :messages="array_merge($errors->get('payment'), $errors->get('status'), $errors->get('amount'))" />
+                            <div class="request-record-buttons">
+                                @can('remindPayment', $serviceRequest)
+                                    <form action="{{ route('admin.requests.remind-payment', $serviceRequest) }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="btn btn-primary">{{ __('Relancer le paiement') }}</button>
+                                    </form>
+                                @endcan
 
-                    <div class="autosur-public-request-message">
-                        {{ $serviceRequest->description }}
-                    </div>
+                                @if($hasPublicAccess)
+                                    <a href="{{ route('public.technical-visit.dossier.payment', $serviceRequest->public_access_token) }}"
+                                       target="_blank" rel="noopener" class="btn btn-outline-secondary">
+                                        {{ __('Ouvrir la page de paiement') }}
+                                    </a>
+                                @endif
+                            </div>
+                        @endif
+
+                        @if($canComplete)
+                            <form action="{{ route('admin.requests.complete', $serviceRequest) }}" method="POST" class="request-record-buttons">
+                                @csrf
+                                <button type="submit" class="btn btn-primary">{{ __('Clôturer la prestation') }}</button>
+                            </form>
+                        @endif
+                    @endif
                 </section>
-            </div>
+            @endif
 
-            <aside class="autosur-public-request-rail">
-                <section class="autosur-public-request-rail-section">
-                    <div class="autosur-public-request-section__head">
-                        <p class="autosur-request-kicker mb-2">{{ __('Décision opérationnelle') }}</p>
-                        <h3 class="autosur-public-request-section__title">{{ __('Pilotage actuel') }}</h3>
-                        <p class="autosur-public-request-section__copy">{{ __('Posez ici le prochain mouvement utile : chiffrer, attendre le règlement, exécuter ou clôturer.') }}</p>
+            <section class="admin-card request-record-panel" aria-labelledby="request-context-title">
+                <h2 id="request-context-title">
+                    <span class="admin-record-icon"><i class="bi bi-person-vcard" aria-hidden="true"></i></span>
+                    {{ __('Demandeur et véhicule') }}
+                </h2>
+
+                <dl class="request-record-facts">
+                    <div>
+                        <dt>{{ __('Prestation') }}</dt>
+                        <dd><x-request.type-label :type="$serviceRequest->type_prestation" /></dd>
                     </div>
-
-                    <div class="autosur-public-request-state">
-                        <span class="autosur-public-request-state__label">{{ __('Statut suivi') }}</span>
-                        <strong class="autosur-public-request-state__value">{{ $amountLabel }}</strong>
-                        <p class="mb-0">{{ $nextStep }}</p>
+                    <div>
+                        <dt>{{ __('Demandeur') }}</dt>
+                        <dd>
+                            @if($client && auth()->user()->can('viewClient', $client))
+                                <a href="{{ route('admin.clients.show', $client) }}">{{ $contactName }}</a>
+                            @else
+                                {{ $contactName }}
+                            @endif
+                        </dd>
+                        @if($email || $phone)
+                            <dd class="request-record-links">
+                                @if($email)
+                                    <a href="mailto:{{ $email }}">{{ $email }}</a>
+                                @endif
+                                @if($phone)
+                                    <a href="tel:{{ $phone }}">{{ $phone }}</a>
+                                @endif
+                            </dd>
+                        @endif
                     </div>
+                    <div>
+                        <dt>{{ __('Véhicule') }}</dt>
+                        <dd>
+                            @if($vehicle && auth()->user()->can('view', $vehicle))
+                                <a href="{{ route('admin.vehicles.show', $vehicle) }}">{{ $vehicleLabel }}</a>
+                            @else
+                                {{ $vehicleLabel }}
+                            @endif
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>{{ __('Courtier en charge') }}</dt>
+                        <dd>{{ $partnerLabel }}</dd>
+                    </div>
+                </dl>
 
-                    @can('assign', $serviceRequest)
-                        <form action="{{ $assignUrl }}" method="POST" class="autosur-public-request-form">
+                @can('assign', $serviceRequest)
+                    <details class="request-record-assignment" @if($errors->has('partner_id')) open @endif>
+                        <summary>{{ __('Modifier l’affectation') }}</summary>
+                        <form action="{{ route('admin.requests.assign', $serviceRequest) }}" method="POST" class="request-record-form">
                             @csrf
                             @method('PATCH')
 
-                            <div class="autosur-public-request-field">
-                                <label for="partner_id" class="form-label fw-semibold">{{ __('Partenaire en charge') }}</label>
+                            <div>
+                                <label for="partner_id" class="form-label">{{ __('Courtier en charge') }}</label>
                                 <select id="partner_id" name="partner_id" class="form-select @error('partner_id') is-invalid @enderror">
                                     <option value="">{{ __('Gestion interne AutoSûr') }}</option>
                                     @foreach($availablePartners as $partner)
-                                        <option value="{{ $partner->id }}" @selected(old('partner_id', $serviceRequest->partner_id) == $partner->id)>
+                                        <option value="{{ $partner->id }}" @selected(is_scalar($selectedPartner) && (string) $selectedPartner === (string) $partner->id)>
                                             {{ $partner->name }}{{ $partner->email ? ' · ' . $partner->email : '' }}
                                         </option>
                                     @endforeach
@@ -240,161 +223,126 @@
                                 <x-input-error :messages="$errors->get('partner_id')" />
                             </div>
 
-                            <div class="autosur-request-note">
-                                {{ $assignmentContext }}
-                            </div>
-
-                            <div class="d-grid gap-2">
-                                <button type="submit" class="btn btn-outline-primary fw-semibold">
-                                    {{ __('Enregistrer l’affectation') }}
-                                </button>
-
-                                @if($serviceRequest->partner_id !== null)
-                                    <button type="submit" name="partner_id" value="" class="btn btn-light border fw-semibold">
-                                        {{ __('Reprendre ce dossier en interne') }}
-                                    </button>
-                                @endif
+                            <div class="request-record-buttons">
+                                <button type="submit" class="btn btn-outline-primary">{{ __('Enregistrer l’affectation') }}</button>
                             </div>
                         </form>
-                    @endcan
+                    </details>
+                @endcan
+            </section>
+        </div>
 
-                    @can('quote', $serviceRequest)
-                        @if($serviceRequest->status === \App\Models\ServiceRequest::STATUS_PENDING)
-                            <form action="{{ $quoteUrl }}" method="POST" class="autosur-public-request-form">
-                                @csrf
+        <div class="admin-card request-record-details">
+            <details class="request-record-disclosure">
+                <summary>
+                    <i class="bi bi-card-text" aria-hidden="true"></i>
+                    {{ __('Détails de la demande') }}
+                </summary>
 
-                                <div class="autosur-public-request-field">
-                                    <label for="amount" class="form-label fw-semibold">{{ __('Montant du devis (FCFA)') }}</label>
-                                    <input
-                                        id="amount"
-                                        type="number"
-                                        name="amount"
-                                        class="form-control @error('amount') is-invalid @enderror"
-                                        required
-                                        min="100"
-                                        step="1"
-                                        value="{{ old('amount') }}"
-                                        placeholder="{{ __('Ex : 15 000') }}"
-                                    >
-                                    <x-input-error :messages="$errors->get('amount')" />
-                                </div>
+                <div class="request-record-disclosure-body">
+                    @if(filled($serviceRequest->description))
+                        <p class="request-record-description">{{ $serviceRequest->description }}</p>
+                    @endif
 
-                                <button type="submit" class="btn btn-warning fw-bold shadow-sm">
-                                    {{ __('Émettre le devis') }}
-                                </button>
-                            </form>
+                    <dl class="request-record-facts request-record-detail-facts">
+                        @if($serviceRequest->created_at)
+                            <div>
+                                <dt>{{ __('Créée le') }}</dt>
+                                <dd><time datetime="{{ $serviceRequest->created_at->toIso8601String() }}">{{ $serviceRequest->created_at->format('d/m/Y à H:i') }}</time></dd>
+                            </div>
                         @endif
-                    @endcan
-
-                    @can('remindPayment', $serviceRequest)
-                        @if($serviceRequest->status === \App\Models\ServiceRequest::STATUS_QUOTED)
-                            <form action="{{ $remindPaymentUrl }}" method="POST" class="d-grid gap-2">
-                                @csrf
-
-                                <button type="submit" class="btn btn-outline-warning fw-semibold">
-                                    {{ __('Relancer le paiement') }}
-                                </button>
-
-                                @if($publicPaymentUrl)
-                                    <a href="{{ $publicPaymentUrl }}" target="_blank" rel="noopener" class="btn btn-light border fw-semibold">
-                                        {{ __('Ouvrir la page de paiement publique') }}
-                                    </a>
-                                @endif
-                            </form>
+                        @if($serviceRequest->isRenewal())
+                            <div>
+                                <dt>{{ __('Pièce à renouveler') }}</dt>
+                                <dd>
+                                    {{ $serviceRequest->renewalDocument?->vehicleDocumentLabel() ?? __('Document') }} ·
+                                    <time datetime="{{ $serviceRequest->renewal_expires_on->toDateString() }}">{{ $serviceRequest->renewal_expires_on->format('d/m/Y') }}</time>
+                                </dd>
+                            </div>
                         @endif
-                    @endcan
-
-                    @can('complete', $serviceRequest)
-                        @if($serviceRequest->status === \App\Models\ServiceRequest::STATUS_IN_PROGRESS)
-                            <form action="{{ $completeUrl }}" method="POST" class="d-grid">
-                                @csrf
-
-                                <button class="btn btn-success fw-bold shadow-sm">
-                                    {{ __('Clôturer la prestation') }}
-                                </button>
-                            </form>
-                        @endif
-                    @endcan
-                </section>
-
-                @if($publicDossierUrl)
-                    <section class="autosur-public-request-rail-section autosur-public-request-rail-section--divided">
-                        <div class="autosur-public-request-section__head">
-                            <p class="autosur-request-kicker mb-2">{{ __('Accès invité') }}</p>
-                            <h3 class="autosur-public-request-section__title">{{ __('Lien public du dossier') }}</h3>
-                            <p class="autosur-public-request-section__copy">{{ __('Utilisez ces accès quand le suivi doit continuer sans portail client complet, notamment pour le devis et le paiement.') }}</p>
-                        </div>
-
-                        <div class="autosur-request-note">
-                            <div class="mb-2 fw-semibold text-dark">{{ __('Dossier invité actif') }}</div>
-                            <a href="{{ $publicDossierUrl }}" target="_blank" rel="noopener">{{ __('Ouvrir le dossier public') }}</a>
-                            @if($publicPaymentUrl)
-                                <div class="mt-2">
-                                    <a href="{{ $publicPaymentUrl }}" target="_blank" rel="noopener">{{ __('Ouvrir la page de paiement') }}</a>
+                        @if($publicSource)
+                            <div>
+                                <dt>{{ __('Référence publique') }}</dt>
+                                <dd>{{ $publicSource->referenceNumber() }}</dd>
+                            </div>
+                            <div>
+                                <dt>{{ __('Créneau demandé') }}</dt>
+                                <dd>{{ $requestedSlot ?: __('À confirmer') }}</dd>
+                            </div>
+                            <div>
+                                <dt>{{ __('Prise en charge') }}</dt>
+                                <dd>{{ $pickupLabel }}</dd>
+                            </div>
+                            @if($publicSource->pickup_address)
+                                <div>
+                                    <dt>{{ __('Adresse de récupération') }}</dt>
+                                    <dd>{{ $publicSource->pickup_address }}</dd>
                                 </div>
                             @endif
-                        </div>
-                    </section>
-                @endif
+                            @if($publicSource->admin_notes)
+                                <div>
+                                    <dt>{{ __('Note de qualification') }}</dt>
+                                    <dd>{{ $publicSource->admin_notes }}</dd>
+                                </div>
+                            @endif
+                        @endif
+                    </dl>
 
-                <section class="autosur-public-request-rail-section autosur-public-request-rail-section--divided">
-                    <div class="autosur-public-request-section__head">
-                        <p class="autosur-request-kicker mb-2">{{ __('Paiement') }}</p>
-                        <h3 class="autosur-public-request-section__title">{{ __('Situation de règlement') }}</h3>
-                        <p class="autosur-public-request-section__copy">{{ __('Visualisez ici si un lien a déjà été ouvert, si un règlement est en cours, ou si tout reste encore à lancer.') }}</p>
-                    </div>
-
-                    <div class="autosur-public-request-state">
-                        <span class="autosur-public-request-state__label">{{ __('Dernier état') }}</span>
-                        <strong class="autosur-public-request-state__value">{{ $paymentStatusLabel }}</strong>
-                        <p class="mb-0">{{ $paymentContext }}</p>
-                    </div>
-
-                    @if($latestPayment)
-                        <dl class="autosur-public-request-facts">
-                            <div class="autosur-public-request-fact">
-                                <dt>{{ __('Référence paiement') }}</dt>
-                                <dd>{{ $latestPayment->reference }}</dd>
-                            </div>
-
-                            <div class="autosur-public-request-fact">
-                                <dt>{{ __('Canal choisi') }}</dt>
-                                <dd>{{ $latestPayment->payment_method ?: __('Non précisé') }}</dd>
-                            </div>
-                        </dl>
+                    @if($hasPublicAccess)
+                        <a href="{{ route('public.technical-visit.dossier.show', $serviceRequest->public_access_token) }}"
+                           target="_blank" rel="noopener">
+                            {{ __('Ouvrir le dossier public') }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                        </a>
                     @endif
-                </section>
+                </div>
+            </details>
 
-                <section class="autosur-public-request-rail-section autosur-public-request-rail-section--divided">
-                    <div class="autosur-public-request-section__head">
-                        <p class="autosur-request-kicker mb-2">{{ __('Suivi du parcours') }}</p>
-                        <h3 class="autosur-public-request-section__title">{{ __('Lecture rapide de l’avancement') }}</h3>
-                        <p class="autosur-public-request-section__copy">{{ __('Le chemin reste visible sans multiplier les surfaces. Une lecture suffit pour savoir où le dossier se trouve.') }}</p>
+            @if($hasQuote || $latestPayment)
+                <details class="request-record-disclosure">
+                    <summary>
+                        <i class="bi bi-credit-card" aria-hidden="true"></i>
+                        {{ __('Paiement') }}
+                    </summary>
+                    <div class="request-record-disclosure-body">
+                        <dl class="request-record-facts request-record-detail-facts">
+                            <div>
+                                <dt>{{ __('Dernier état') }}</dt>
+                                <dd>{{ !$latestPayment && $noCharge ? __('Frais de service inclus') : $paymentStatusLabel }}</dd>
+                            </div>
+                            @if($latestPayment)
+                                <div>
+                                    <dt>{{ __('Référence paiement') }}</dt>
+                                    <dd>{{ $latestPayment->reference }}</dd>
+                                </div>
+                                <div>
+                                    <dt>{{ __('Canal choisi') }}</dt>
+                                    <dd>{{ $latestPayment->payment_method ?: __('Non précisé') }}</dd>
+                                </div>
+                                @if($paymentDate)
+                                    <div>
+                                        <dt>{{ __('Date') }}</dt>
+                                        <dd><time datetime="{{ $paymentDate->toIso8601String() }}">{{ $paymentDate->format('d/m/Y à H:i') }}</time></dd>
+                                    </div>
+                                @endif
+                            @endif
+                        </dl>
                     </div>
+                </details>
+            @endif
 
-                    <x-request.progress :status="$serviceRequest->status" />
-                </section>
-
-                @can('delete', $serviceRequest)
-                    <section class="autosur-public-request-rail-section autosur-public-request-rail-section--divided">
-                        <div class="autosur-public-request-section__head">
-                            <p class="autosur-request-kicker text-danger mb-2">{{ __('Correction') }}</p>
-                            <h3 class="autosur-public-request-section__title">{{ __('Supprimer cette prestation') }}</h3>
-                            <p class="autosur-public-request-section__copy">{{ __('Réservez cette action aux créations erronées. Les dossiers avec paiement ou déjà en exécution restent volontairement protégés.') }}</p>
-                        </div>
-
-                        <form action="{{ $destroyUrl }}" method="POST" class="d-grid" onsubmit="return confirm('{{ __('Supprimer cette prestation de la file de pilotage ?') }}');">
-                            @csrf
-                            @method('DELETE')
-
-                            <button type="submit" class="btn btn-outline-danger fw-semibold">
-                                {{ __('Supprimer la prestation') }}
-                            </button>
-                        </form>
-                    </section>
-                @endcan
-            </aside>
+            @can('delete', $serviceRequest)
+                <details class="request-record-disclosure">
+                    <summary>
+                        <i class="bi bi-gear" aria-hidden="true"></i>
+                        {{ __('Gestion du dossier') }}
+                    </summary>
+                    <div class="request-record-disclosure-body">
+                        <x-admin.list-action :action="route('admin.requests.destroy', $serviceRequest)"
+                            :label="__('Supprimer la prestation')"
+                            :confirmation="__('Supprimer cette prestation de la file de pilotage ?')" icon="bi-trash" />
+                    </div>
+                </details>
+            @endcan
         </div>
     </div>
-</div>
 @endsection

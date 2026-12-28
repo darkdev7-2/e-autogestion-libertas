@@ -2,6 +2,9 @@
 
 return [
 
+    // Client sign-in and recovery only. Staff can always record a client without an email.
+    'client_sms_login' => false,
+
     /*
     |--------------------------------------------------------------------------
     | Authentication Defaults

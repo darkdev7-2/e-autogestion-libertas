@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Support\Collection;
 
 class Document extends Model
 {
@@ -31,6 +32,31 @@ class Document extends Model
         'start_date'  => 'date',
         'amount'      => 'decimal:2',
     ];
+
+    public function vehicleDocumentType(): string
+    {
+        return $this->type === 'vignette' ? 'tvm' : $this->type;
+    }
+
+    public function vehicleDocumentLabel(): string
+    {
+        return $this->vehicleDocumentType() === 'tvm'
+            ? __('TVM')
+            : __(config('libertas.document_types')[$this->type] ?? 'Document');
+    }
+
+    /**
+     * @param Collection<int, self> $documents
+     * @return Collection<string, self>
+     */
+    public static function currentByVehicleType(Collection $documents): Collection
+    {
+        return collect($documents->all())
+            ->where('status', '!=', 'archived')
+            ->sortBy([['created_at', 'desc'], ['id', 'desc']])
+            ->groupBy(fn (Document $document) => $document->vehicleDocumentType())
+            ->map(fn (Collection $sameType) => $sameType->firstWhere('status', 'valid') ?? $sameType->first());
+    }
 
     // -------------------------------------------------------------------------
     // Accessors

@@ -2,6 +2,7 @@
 
 @section('title', __('Demandes publiques'))
 @section('header', __('Demandes publiques'))
+@section('page-summary', trans_choice(':count demande|:count demandes', $summary['all'], ['count' => $summary['all']]))
 
 @section('content')
 @php
@@ -36,61 +37,12 @@
     <x-ui.flash class="mb-4" type="error" :message="session('error')" />
 @endif
 
-<div class="card autosur-toolbar-card autosur-request-toolbar border-0 shadow-sm mb-4">
-    <div class="card-body d-flex flex-column flex-xl-row gap-3 align-items-xl-center justify-content-between">
-        <div class="flex-grow-1">
-            <p class="text-uppercase small fw-bold text-primary mb-1">{{ __('Demandes publiques') }}</p>
-            <h2 class="h4 fw-bold text-dark mb-2">{{ __('Traitez les demandes sans compte, confirmez les créneaux souhaités puis convertissez ce qui doit devenir une vraie prestation') }}</h2>
-            <p class="text-muted mb-0">{{ __('Cette file sert à reprendre les demandes de visite technique venant du site public, à les qualifier vite puis à les faire basculer dans le cycle normal quand le dossier doit être suivi dans AutoSûr.') }}</p>
-        </div>
-
-        <div class="autosur-request-toolbar__meta">
-            <span class="badge text-bg-light border text-dark">{{ trans_choice(':count demande|:count demandes', $summary['all'], ['count' => $summary['all']]) }}</span>
-            @if(($summary[\App\Models\PublicServiceRequest::STATUS_NEW] ?? 0) > 0)
-                <span class="badge text-bg-warning">{{ trans_choice(':count à rappeler|:count à rappeler', $summary[\App\Models\PublicServiceRequest::STATUS_NEW], ['count' => $summary[\App\Models\PublicServiceRequest::STATUS_NEW]]) }}</span>
-            @endif
-        </div>
-    </div>
-</div>
-
-<div class="row g-3 mb-4">
-    <div class="col-md-3">
-        <div class="card content-card autosur-request-stat h-100">
-            <div class="card-body">
-                <span class="autosur-request-stat__label">{{ __('Nouvelles') }}</span>
-                <strong class="autosur-request-stat__value">{{ $summary[\App\Models\PublicServiceRequest::STATUS_NEW] ?? 0 }}</strong>
-                <span class="autosur-request-stat__copy">{{ __('Les demandes à rappeler ou à relire en premier.') }}</span>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card content-card autosur-request-stat h-100">
-            <div class="card-body">
-                <span class="autosur-request-stat__label">{{ __('Contactées') }}</span>
-                <strong class="autosur-request-stat__value">{{ $summary[\App\Models\PublicServiceRequest::STATUS_CONTACTED] ?? 0 }}</strong>
-                <span class="autosur-request-stat__copy">{{ __('Les demandes déjà reprises, mais pas encore complètement qualifiées.') }}</span>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card content-card autosur-request-stat h-100">
-            <div class="card-body">
-                <span class="autosur-request-stat__label">{{ __('Qualifiées') }}</span>
-                <strong class="autosur-request-stat__value">{{ $summary[\App\Models\PublicServiceRequest::STATUS_QUALIFIED] ?? 0 }}</strong>
-                <span class="autosur-request-stat__copy">{{ __('Les demandes prêtes à être converties dans le pipe prestations.') }}</span>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card content-card autosur-request-stat h-100">
-            <div class="card-body">
-                <span class="autosur-request-stat__label">{{ __('Converties') }}</span>
-                <strong class="autosur-request-stat__value">{{ $summary[\App\Models\PublicServiceRequest::STATUS_CONVERTED] ?? 0 }}</strong>
-                <span class="autosur-request-stat__copy">{{ __('Les dossiers déjà envoyés vers la file de prestations à piloter.') }}</span>
-            </div>
-        </div>
-    </div>
-</div>
+<x-admin.metric-grid class="mb-4" :items="[
+    [__('Nouvelles'), $summary[\App\Models\PublicServiceRequest::STATUS_NEW] ?? 0, 'inbox'],
+    [__('Contactées'), $summary[\App\Models\PublicServiceRequest::STATUS_CONTACTED] ?? 0, 'telephone'],
+    [__('Qualifiées'), $summary[\App\Models\PublicServiceRequest::STATUS_QUALIFIED] ?? 0, 'clipboard-check'],
+    [__('Converties'), $summary[\App\Models\PublicServiceRequest::STATUS_CONVERTED] ?? 0, 'check2-circle'],
+]" />
 
 <div class="card content-card border-0 shadow-sm mb-4">
     <div class="card-body">
@@ -127,7 +79,6 @@
     <div class="card-header autosur-section-head bg-white border-bottom-0 pt-4 px-4">
         <div>
             <h5 class="card-title mb-1 fw-bold">{{ __('File à qualifier') }}</h5>
-            <p class="text-muted mb-0 small">{{ __('Chaque ligne montre qui a demandé l’aide, le créneau souhaité, le mode de prise en charge et le prochain mouvement utile.') }}</p>
         </div>
         <span class="badge text-bg-light border text-dark autosur-client-path-count">
             {{ trans_choice(':count ligne active|:count lignes actives', $requests->total(), ['count' => $requests->total()]) }}
@@ -143,8 +94,8 @@
             <p class="autosur-client-path-empty__copy mb-0">{{ __('Les demandes de visite technique envoyées depuis le site public apparaîtront ici dès qu’un visiteur sollicitera l’équipe AutoSûr.') }}</p>
         </div>
     @else
-        <div class="table-responsive">
-            <table class="table table-hover align-middle autosur-request-table mb-0">
+        <div class="admin-table-region" role="region" aria-label="{{ __('Demandes publiques') }}">
+            <table class="table admin-table table-hover align-middle autosur-request-table mb-0">
                 <thead class="bg-light">
                     <tr>
                         <th class="ps-4 text-secondary fw-semibold">{{ __('Demandeur') }}</th>
@@ -170,7 +121,10 @@
                             <td>
                                 <div class="fw-semibold text-dark">{{ $publicRequest->immatriculation }}</div>
                                 <div class="small text-muted">
-                                    {{ trim(($publicRequest->vehicle_make ?? '') . ' ' . ($publicRequest->vehicle_model ?? '')) ?: __('À préciser') }}
+                                    {{ implode(' · ', array_filter([
+                                        \App\Models\Vehicle::typeLabel($publicRequest->type_vehicule),
+                                        trim($publicRequest->vehicle_make.' '.$publicRequest->vehicle_model),
+                                    ])) ?: __('À préciser') }}
                                 </div>
                             </td>
                             <td>
@@ -189,9 +143,16 @@
                                 @endif
                             </td>
                             <td class="pe-4 text-end">
-                                <a href="{{ route('admin.public-service-requests.show', $publicRequest) }}" class="btn btn-sm btn-light border text-primary fw-semibold rounded-pill px-3">
-                                    {{ __('Traiter') }}
-                                </a>
+                                <div class="admin-cell-actions">
+                                    <a href="{{ route('admin.public-service-requests.show', $publicRequest) }}" class="btn btn-sm btn-light border text-primary fw-semibold rounded-pill px-3">
+                                        {{ __('Traiter') }}
+                                    </a>
+                                    @can('delete', $publicRequest)
+                                        <x-admin.list-action :action="route('admin.public-service-requests.destroy', ['publicServiceRequest' => $publicRequest, 'from_list' => 1] + request()->only(['search', 'status', 'page']))"
+                                            :label="__('Supprimer')"
+                                            :confirmation="__('Supprimer definitivement cette demande publique de la file de qualification ?')" />
+                                    @endcan
+                                </div>
                             </td>
                         </tr>
                     @endforeach
@@ -199,9 +160,9 @@
             </table>
         </div>
 
-        <div class="card-footer bg-white border-top-0 px-4 pb-4 pt-3">
-            {{ $requests->links() }}
-        </div>
+    @endif
+    @if($requests->hasPages())
+        <div class="card-footer bg-white">{{ $requests->links('pagination::bootstrap-5') }}</div>
     @endif
 </div>
 @endsection

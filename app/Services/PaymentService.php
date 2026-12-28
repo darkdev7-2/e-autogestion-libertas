@@ -2,12 +2,12 @@
 
 namespace App\Services;
 
-use App\Contracts\PaymentGatewayInterface;
 use App\Models\Payment;
 use App\Models\Reminder;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Services\Gateways\FedaPayGateway;
+use App\Services\Gateways\FedaPayConfiguration;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -15,6 +15,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use RuntimeException;
 
 class PaymentService
 {
@@ -22,53 +25,32 @@ class PaymentService
     // Résolution dynamique de la passerelle
     // -----------------------------------------------------------------------
 
-    private function resolveGateway(string $name): PaymentGatewayInterface
-    {
-        return match (strtolower($name)) {
-            'fedapay' => app(FedaPayGateway::class),
-            default => throw new \InvalidArgumentException("Passerelle de paiement [{$name}] non supportée."),
-        };
-    }
+    public function __construct(
+        private readonly FedaPayGateway $fedapay,
+        private readonly FedaPayConfiguration $fedapayConfiguration,
+        private readonly SubscriptionService $subscriptions,
+    ) {}
 
-    public function paginateForUser(User $user, int $perPage = 15): LengthAwarePaginator
+    public function paginateForUser(User $user, int $perPage = 15, ?string $status = null): LengthAwarePaginator
     {
         return $this->scopedQuery($user)
             ->with(['reminder.document', 'reminder.vehicle', 'user', 'payable'])
+            ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
             ->latest()
+            ->orderByDesc('id')
             ->paginate($perPage);
     }
 
     public function paginateForPartner(User $partner, int $perPage = 15): LengthAwarePaginator
     {
-        $assignedVehicleIds = $partner->assignedVehicles()->pluck('vehicles.id')->all();
-
         return Payment::query()
             ->with(['reminder.document', 'reminder.vehicle', 'user', 'payable'])
-            ->where(function (Builder $query) use ($partner, $assignedVehicleIds): void {
-                if ($assignedVehicleIds !== []) {
-                    $query->whereHas('reminder.vehicle.partners', function (Builder $partnerQuery) use ($partner): void {
-                        $partnerQuery->where('users.id', $partner->id);
-                    });
-                    $query->orWhere(function (Builder $serviceRequestQuery) use ($partner, $assignedVehicleIds): void {
-                        $serviceRequestQuery
-                            ->where('payable_type', ServiceRequest::class)
-                            ->whereHasMorph('payable', [ServiceRequest::class], function (Builder $payableQuery) use ($partner, $assignedVehicleIds): void {
-                                $payableQuery->where('partner_id', $partner->id)
-                                    ->orWhereIn('vehicle_id', $assignedVehicleIds);
-                            });
-                    });
-
-                    return;
-                }
-
-                $query->where(function (Builder $serviceRequestQuery) use ($partner): void {
-                    $serviceRequestQuery
-                        ->where('payable_type', ServiceRequest::class)
-                        ->whereHasMorph('payable', [ServiceRequest::class], function (Builder $payableQuery) use ($partner): void {
-                            $payableQuery->where('partner_id', $partner->id);
-                        });
-                });
-            })
+            ->where(fn (Builder $query) => $query
+                ->whereHasMorph('payable', [ServiceRequest::class], fn (Builder $requests) => $requests->assignedTo($partner))
+                ->orWhere(fn (Builder $reminderPayments) => $reminderPayments
+                    ->where(fn (Builder $type) => $type->whereNull('payable_type')
+                        ->orWhere('payable_type', '!=', ServiceRequest::class))
+                    ->whereHas('reminder.vehicle.partners', fn (Builder $users) => $users->whereKey($partner->id))))
             ->orderByRaw("
                 CASE
                     WHEN status = 'pending' THEN 0
@@ -100,28 +82,9 @@ class PaymentService
         ];
     }
 
-    /**
-     * @return array<int, array{value: string, label: string, hint: string}>
-     */
-    public function availableFedapayMethods(): array
+    public function fedapayCheckoutAvailable(): bool
     {
-        return [
-            [
-                'value' => 'mtn_open',
-                'label' => 'MTN Mobile Money',
-                'hint' => __('Paiement Mobile Money via MTN Bénin.'),
-            ],
-            [
-                'value' => 'moov',
-                'label' => 'Moov Money',
-                'hint' => __('Paiement Mobile Money via Moov Bénin.'),
-            ],
-            [
-                'value' => 'card',
-                'label' => __('Carte de crédit'),
-                'hint' => __('Paiement sécurisé par Visa ou MasterCard via FedaPay.'),
-            ],
-        ];
+        return $this->fedapayConfiguration->allowsCheckout($this->fedapayConfiguration->active());
     }
 
     /**
@@ -166,17 +129,64 @@ class PaymentService
         string $currency = 'XOF',
         array $metadata = [],
     ): array {
-        $gatewayName = strtolower($gatewayName);
-        $this->assertReminderOwnership($user, $reminderId);
-        $serviceRequest = $this->resolveServiceRequestForInitiation($user, $serviceRequestId);
-
-        if ($serviceRequest instanceof ServiceRequest && (float) $serviceRequest->amount !== $amount) {
-            throw new AuthorizationException(__('Le montant demandé ne correspond pas au devis validé.'));
+        if (strtolower($gatewayName) !== 'fedapay') {
+            throw new InvalidArgumentException('Passerelle de paiement non supportée.');
         }
 
-        return DB::transaction(function () use ($user, $amount, $description, $gatewayName, $callbackUrl, $cancelUrl, $reminderId, $serviceRequestId, $currency, $metadata, $serviceRequest) {
-            $transactionRef = $this->generateTransactionReference();
+        if (! is_finite($amount) || $amount < 1 || $amount > 99_999_999 || floor($amount) !== $amount) {
+            throw ValidationException::withMessages(['amount' => __('Saisissez un montant entier et positif en FCFA.')]);
+        }
+        if ($currency !== 'XOF') {
+            throw ValidationException::withMessages(['currency' => __('FedaPay utilise la devise XOF pour les paiements Autosûr.')]);
+        }
 
+        $profile = $this->fedapayConfiguration->active();
+        if (! $this->fedapayConfiguration->allowsCheckout($profile)) {
+            throw new RuntimeException('Les nouveaux paiements FedaPay sont indisponibles.');
+        }
+
+        $this->assertReminderOwnership($user, $reminderId);
+        $environment = $profile['environment'];
+        $payment = DB::transaction(function () use ($user, $amount, $description, $callbackUrl, $cancelUrl, $reminderId, $serviceRequestId, $currency, $metadata, $environment): Payment {
+            $serviceRequest = $this->resolveServiceRequestForInitiation($user, $serviceRequestId);
+            if ($serviceRequest instanceof ServiceRequest && (float) $serviceRequest->amount !== $amount) {
+                throw new AuthorizationException(__('Le montant demandé ne correspond pas au devis validé.'));
+            }
+
+            $purchasePlan = ($metadata['purpose'] ?? null) === 'subscription_plan_change' ? ($metadata['subscription_plan'] ?? null) : null;
+            if ($purchasePlan !== null && ! $this->subscriptions->salesEnabledInTransaction()) {
+                throw ValidationException::withMessages(['subscription' => __('subscription_sales.paused')]);
+            }
+
+            $pending = Payment::query()
+                ->where('gateway', 'fedapay')->whereIn('gateway_environment', array_unique([$environment, 'live']))
+                ->whereNotNull('gateway_transaction_id')
+                ->where(fn (Builder $query) => $query->where('status', 'pending')
+                    ->orWhere(fn (Builder $retryable) => $retryable->whereIn('status', ['failed', 'cancelled'])
+                        ->whereIn('metadata->fedapay_status', ['declined', 'canceled', 'cancelled'])));
+            if ($serviceRequest instanceof ServiceRequest) {
+                $pending->whereMorphedTo('payable', $serviceRequest);
+            } elseif ($user instanceof User && $purchasePlan !== null) {
+                User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+                $pending->where('user_id', $user->id)
+                    ->where('metadata->purpose', 'subscription_plan_change')
+                    ->where('metadata->subscription_plan', $purchasePlan);
+            }
+
+            if ($serviceRequest instanceof ServiceRequest || $purchasePlan !== null) {
+                $existing = $pending->where('amount', $amount)->where('currency', $currency)
+                    ->orderByRaw("CASE WHEN gateway_environment = 'live' THEN 0 ELSE 1 END")
+                    ->latest('id')->lockForUpdate()->first();
+                if ($existing instanceof Payment) {
+                    if ($existing->gateway_environment !== $environment) {
+                        throw new RuntimeException('Un paiement FedaPay en production est déjà en attente.');
+                    }
+
+                    return $existing;
+                }
+            }
+
+            $reference = $this->generateTransactionReference();
             $payment = Payment::create([
                 'user_id' => $user?->id,
                 'reminder_id' => $reminderId,
@@ -184,160 +194,251 @@ class PaymentService
                     ? ServiceRequest::class
                     : ($reminderId !== null ? Reminder::class : User::class),
                 'payable_id' => $serviceRequest?->id ?? ($reminderId ?? $user?->id),
-                'provider' => $gatewayName,
-                'reference' => $transactionRef,
+                'provider' => 'fedapay',
+                'reference' => $reference,
                 'amount' => $amount,
                 'currency' => $currency,
                 'status' => 'pending',
-                'gateway' => $gatewayName,
-                'payment_method' => is_string($metadata['fedapay_payment_method'] ?? null)
-                    ? (string) $metadata['fedapay_payment_method']
-                    : null,
-                'transaction_ref' => $transactionRef,
+                'gateway' => 'fedapay',
+                'gateway_environment' => $environment,
+                'payment_method' => $metadata['fedapay_payment_method'] ?? null,
+                'transaction_ref' => $reference,
                 'description' => $description,
                 'callback_url' => $callbackUrl,
                 'cancel_url' => $cancelUrl,
                 'metadata' => $metadata === [] ? null : $metadata,
             ]);
 
-            $gateway = $this->resolveGateway($gatewayName);
+            $payment->update(['gateway_transaction_id' => $this->fedapay->createTransaction($payment)]);
 
-            try {
-                $result = $gateway->initiate($payment);
-
-                if (empty($result['gateway_transaction_id']) || empty($result['redirect_url'])) {
-                    throw new \RuntimeException("Réponse passerelle incomplète pour {$gatewayName}.");
-                }
-            } catch (\Throwable $e) {
-                Log::error("PaymentService::initiate — passerelle {$gatewayName} : {$e->getMessage()}", [
-                    'payment_id' => $payment->id,
-                ]);
-                $payment->update(['status' => 'failed']);
-                throw $e;
-            }
-
-            $payment->update([
-                'gateway_transaction_id' => $result['gateway_transaction_id'],
-            ]);
-
-            Log::info("Payment#{$payment->id} initié via {$gatewayName}.", ['gateway_transaction_id' => $result['gateway_transaction_id']]);
-
-            return [
-                'payment'      => $payment->fresh(),
-                'redirect_url' => $result['redirect_url'],
-            ];
+            return $payment;
         });
+
+        // Keep the transaction ID when generating the checkout link fails.
+        $url = $this->fedapay->checkoutUrl($payment);
+        if (in_array($payment->status, ['failed', 'cancelled'], true)) {
+            Payment::query()->whereKey($payment->id)->where('status', $payment->status)->update(['status' => 'pending']);
+        }
+
+        return ['payment' => $payment->refresh(), 'redirect_url' => $url];
     }
 
-    // -----------------------------------------------------------------------
-    // Traitement du webhook
-    // -----------------------------------------------------------------------
-
-    /**
-     * Valide la signature, parse le payload et met à jour le Payment correspondant.
-     * Idempotent : si le Payment est déjà dans l'état final, ne fait rien.
-     */
-    public function handleWebhook(string $gatewayName, array $payload, string $rawPayload, string $signature): void
+    public function handleWebhook(string $rawPayload, #[\SensitiveParameter] string $signature, ?string $environment): void
     {
-        $gatewayName = strtolower($gatewayName);
-        $gateway = $this->resolveGateway($gatewayName);
+        $event = null;
+        $configured = false;
+        foreach ($environment === null ? FedaPayConfiguration::ENVIRONMENTS : [$environment] as $candidate) {
+            if ($this->fedapayConfiguration->credentials($candidate)['webhook_secret'] === '') {
+                continue;
+            }
 
-        // Étape 1 — Vérification de la signature (lève une RuntimeException si invalide)
-        $gateway->validateWebhookSignature($rawPayload, $signature);
+            $configured = true;
+            try {
+                $event = $this->fedapay->signedEvent($rawPayload, $signature, $candidate);
+                $environment = $candidate;
+                break;
+            } catch (InvalidArgumentException) {
+                // The legacy endpoint can receive events from either environment.
+            }
+        }
 
-        // Étape 2 — Extraction des données
-        $data = $gateway->parseWebhook($payload);
-        $gatewayTransactionId = $data['gateway_transaction_id'];
+        if (! $configured) {
+            throw new RuntimeException('Secret webhook FedaPay indisponible.');
+        }
+        if ($event === null) {
+            throw new InvalidArgumentException('Notification FedaPay invalide.');
+        }
 
-        if (empty($gatewayTransactionId)) {
-            Log::warning("Webhook {$gatewayName} : gateway_transaction_id manquant.", $payload);
+        $name = $event['name'] ?? null;
+        if (! in_array($name, [
+            'transaction.approved', 'transaction.transferred', 'transaction.canceled',
+            'transaction.declined', 'transaction.expired', 'transaction.refunded',
+        ], true)) {
             return;
         }
 
-        // Étape 3 — Trouver le Payment (idempotence)
-        DB::transaction(function () use ($gatewayName, $gatewayTransactionId, $data, $payload) {
-            $payment = Payment::query()
-                ->where('gateway_transaction_id', $gatewayTransactionId)
-                ->lockForUpdate()
-                ->first();
+        $object = $event['entity'] ?? $event['data']['object'] ?? $event['data'] ?? [];
+        $id = $object['id'] ?? null;
+        if ((! is_string($id) && ! is_int($id)) || ! ctype_digit((string) $id)) {
+            throw new InvalidArgumentException('Identifiant FedaPay absent de la notification.');
+        }
 
-            if (!$payment) {
-                Log::warning("Webhook {$gatewayName} : aucun Payment trouvé pour gateway_transaction_id={$gatewayTransactionId}.");
-                return;
-            }
+        $payment = Payment::query()->where('gateway', 'fedapay')->where('gateway_environment', $environment)
+            ->where('gateway_transaction_id', (string) $id)->first();
 
-            $webhookAmount = (float) ($data['amount'] ?? 0);
-            if ($webhookAmount > 0 && round($webhookAmount, 2) !== round((float) $payment->amount, 2)) {
-                Log::warning("Webhook {$gatewayName} : montant incohérent pour Payment#{$payment->id}.", [
-                    'expected_amount' => (float) $payment->amount,
-                    'received_amount' => $webhookAmount,
-                    'gateway_transaction_id' => $gatewayTransactionId,
-                ]);
-
-                return;
-            }
-
-            $webhookCurrency = strtoupper((string) ($data['currency'] ?? ''));
-            if ($webhookCurrency !== '' && strtoupper((string) $payment->currency) !== $webhookCurrency) {
-                Log::warning("Webhook {$gatewayName} : devise incohérente pour Payment#{$payment->id}.", [
-                    'expected_currency' => strtoupper((string) $payment->currency),
-                    'received_currency' => $webhookCurrency,
-                    'gateway_transaction_id' => $gatewayTransactionId,
-                ]);
-
-                return;
-            }
-
-            if (in_array($payment->status, ['approved', 'refunded', 'failed'], true)) {
-                Log::info("Webhook {$gatewayName} : Payment#{$payment->id} déjà en statut {$payment->status}. Ignoré.");
-                return;
-            }
-
-            $updates = [
-                'status'   => $data['status'],
-                'metadata' => array_merge(
-                    is_array($payment->metadata) ? $payment->metadata : [],
-                    $payload
-                ),
-            ];
-
-            if ($data['status'] === 'approved' && $payment->paid_at === null) {
-                $updates['paid_at'] = now();
-            }
-
-            if ($data['status'] === 'refunded' && $payment->refunded_at === null) {
-                $updates['refunded_at'] = now();
-            }
-
-            $payment->update($updates);
-
-            if ($data['status'] === 'approved' && $payment->payable_type === \App\Models\ServiceRequest::class && $payment->payable) {
-                app(\App\Services\RequestService::class)->markAsPaid($payment->payable);
-            }
-
-            if (
-                $data['status'] === 'approved'
-                && ($payment->metadata['purpose'] ?? null) === 'subscription_plan_change'
-                && filled($payment->metadata['subscription_plan'] ?? null)
-                && $payment->user instanceof User
-            ) {
-                app(SubscriptionService::class)->activateForUser(
-                    $payment->user,
-                    (string) $payment->metadata['subscription_plan'],
-                    'payment',
-                    false,
-                );
-            }
-
-            Log::info("Payment#{$payment->id} mis à jour : statut={$data['status']}.", [
-                'gateway_transaction_id' => $payment->gateway_transaction_id,
-            ]);
-        });
+        if ($payment instanceof Payment && ! $payment->isRefunded()
+            && (! $payment->isPaid()
+                || in_array($name, ['transaction.refunded', 'transaction.transferred'], true)
+                || ($name === 'transaction.approved' && $this->needsFedapayPaymentMethod($payment)))) {
+            $this->reconcile($payment);
+        }
     }
 
-    // -----------------------------------------------------------------------
-    // Remboursement
-    // -----------------------------------------------------------------------
+    public function reconcileReturn(?User $user, ?ServiceRequest $serviceRequest, mixed $reference, mixed $gatewayId, ?string $purpose = null): ?Payment
+    {
+        $reference = is_string($reference) && strlen($reference) <= 255 ? $reference : null;
+        $gatewayId = is_string($gatewayId) && ctype_digit($gatewayId) && strlen($gatewayId) <= 64 ? $gatewayId : null;
+        if (! filled($reference) && $gatewayId === null) {
+            return null;
+        }
+
+        $query = Payment::query()->where('gateway', 'fedapay')->where('user_id', $user?->id);
+        if ($serviceRequest !== null) {
+            $query->whereMorphedTo('payable', $serviceRequest);
+        }
+        if ($purpose !== null) {
+            $query->where('metadata->purpose', $purpose);
+        }
+        if (filled($reference)) {
+            $query->where('reference', $reference);
+        }
+        if (filled($gatewayId)) {
+            $query->where('gateway_transaction_id', $gatewayId);
+        }
+
+        $payments = $query->whereNotNull('gateway_transaction_id')->limit(2)->get();
+        if ($payments->count() !== 1) {
+            return null;
+        }
+
+        $payment = $payments->first();
+        if (in_array($payment->status, ['pending', 'cancelled', 'failed'], true)
+            || $this->needsFedapayPaymentMethod($payment)) {
+            try {
+                $this->reconcile($payment);
+            } catch (RuntimeException) {
+                // The webhook or scheduled reconciliation can retry.
+            }
+        }
+
+        return $payment->refresh();
+    }
+
+    private function needsFedapayPaymentMethod(Payment $payment): bool
+    {
+        return $payment->isPaid() && ! $payment->isRefunded()
+            && $payment->payment_method === null
+            && $this->recordsFedapayPaymentMethod($payment);
+    }
+
+    private function recordsFedapayPaymentMethod(Payment $payment): bool
+    {
+        return in_array($payment->metadata['purpose'] ?? null, [
+            'subscription_plan_change', 'client_payment', 'public_service_request_payment',
+        ], true);
+    }
+
+    public function refreshRefundStatus(Payment $payment): void
+    {
+        if (! $payment->canReconcilePartialRefund()) {
+            throw new RuntimeException('Paiement non admissible au rapprochement.');
+        }
+
+        $this->reconcile($payment, requireSettled: true);
+    }
+
+    private function reconcile(Payment $payment, bool $requireSettled = false): bool
+    {
+        if (app()->isProduction() && $payment->gateway_environment !== 'live') {
+            return false;
+        }
+
+        $verified = $this->fedapay->verify($payment);
+        $status = $verified['status'];
+        if ($requireSettled && ! in_array($status, ['approved', 'refunded'], true)) {
+            throw new RuntimeException('Statut de paiement FedaPay incohérent.');
+        }
+        if ($status === 'pending') {
+            return false;
+        }
+
+        if (! is_numeric($verified['amount']) || (float) $verified['amount'] !== (float) $payment->amount
+            || $verified['currency'] !== $payment->currency
+            || ($verified['reference'] !== null && $verified['reference'] !== $payment->reference)
+            || ($verified['legacy_payment_id'] !== null && (string) $verified['legacy_payment_id'] !== (string) $payment->id)) {
+            Log::warning('FedaPay a renvoyé des données incohérentes pour le paiement.', ['payment_id' => $payment->id]);
+            if ($requireSettled) {
+                throw new RuntimeException('Données de paiement FedaPay incohérentes.');
+            }
+
+            return false;
+        }
+
+        return DB::transaction(function () use ($payment, $status, $verified): bool {
+            $request = $payment->payable_type === ServiceRequest::class
+                ? ServiceRequest::query()->lockForUpdate()->find($payment->payable_id)
+                : null;
+            $plan = ($payment->metadata['purpose'] ?? null) === 'subscription_plan_change'
+                ? ($payment->metadata['subscription_plan'] ?? null) : null;
+            if ($plan !== null && $payment->user_id !== null) {
+                User::query()->whereKey($payment->user_id)->lockForUpdate()->first();
+            }
+
+            $locked = Payment::query()->lockForUpdate()->findOrFail($payment->id);
+            $providerStatus = $verified['provider_status'];
+            $partialRefund = in_array($providerStatus, Payment::FEDAPAY_PARTIAL_REFUND_STATUSES, true);
+            $alreadyPaid = $locked->isPaid();
+            if ($locked->isRefunded()) {
+                return false;
+            }
+
+            if ($status === 'approved' && $this->recordsFedapayPaymentMethod($locked)
+                && (! $alreadyPaid || $locked->payment_method === null)
+                && ($verified['payment_method'] !== null || $plan !== null)) {
+                $locked->payment_method = $verified['payment_method'];
+            }
+
+            if (($locked->status === $status && ($locked->metadata['fedapay_status'] ?? null) === $providerStatus)
+                || ($alreadyPaid && $status !== 'refunded' && ! $partialRefund)) {
+                return $locked->isDirty('payment_method') && $locked->save();
+            }
+
+            $locked->status = $status;
+            $locked->metadata = [...($locked->metadata ?? []), 'fedapay_status' => $providerStatus];
+            if ($status === 'approved') {
+                $locked->paid_at ??= now();
+            }
+            if ($status === 'refunded') {
+                $locked->refunded_at ??= now();
+            }
+            $locked->save();
+
+            if ($status === 'approved' && ! $alreadyPaid && $request instanceof ServiceRequest) {
+                app(RequestService::class)->markAsPaid($request);
+            }
+
+            if ($status === 'approved' && ! $alreadyPaid && $plan !== null && $locked->user instanceof User) {
+                $this->subscriptions->activateForUser($locked->user, $plan, 'payment', false);
+            }
+
+            return true;
+        }, 3);
+    }
+
+    public function recordRefundReconciliation(Payment $payment, User $admin, int $amount, string $evidence, int $revision): void
+    {
+        DB::transaction(function () use ($payment, $admin, $amount, $evidence, $revision): void {
+            $locked = Payment::query()->lockForUpdate()->findOrFail($payment->id);
+            if (! $locked->canReconcilePartialRefund()) {
+                throw ValidationException::withMessages(['refunded_amount' => __('payment_refunds.ineligible')]);
+            }
+
+            $latest = $locked->refundReconciliations()->latest('id')->first();
+            if ($latest?->refunded_amount === $amount && $latest->evidence === $evidence) {
+                return;
+            }
+            if ((int) $latest?->id !== $revision) {
+                throw ValidationException::withMessages(['refund_revision' => __('payment_refunds.stale')]);
+            }
+            if ($amount < 0 || $amount > (int) $locked->amount) {
+                throw ValidationException::withMessages(['refunded_amount' => __('payment_refunds.invalid_amount')]);
+            }
+
+            $locked->refundReconciliations()->create([
+                'refunded_amount' => $amount, 'evidence' => $evidence, 'recorded_by' => $admin->id,
+            ]);
+        }, 3);
+    }
 
     public function refund(Payment $payment): Payment
     {
@@ -345,7 +446,7 @@ class PaymentService
             throw new \LogicException("Impossible de rembourser Payment#{$payment->id} : passerelle {$payment->gateway} non supportée.");
         }
 
-        $gateway = $this->resolveGateway($payment->gateway);
+        $gateway = $this->fedapay;
 
         return DB::transaction(function () use ($payment, $gateway) {
             $lockedPayment = Payment::query()
@@ -384,78 +485,17 @@ class PaymentService
     public function syncPendingPayments(): int
     {
         $synced = 0;
-
         Payment::query()
-            ->where('status', 'pending')
-            ->where('gateway', 'fedapay')
-            ->whereNotNull('gateway_transaction_id')
+            ->where('status', 'pending')->where('gateway', 'fedapay')
+            ->whereNotNull('gateway_transaction_id')->whereNotNull('gateway_environment')
             ->where('created_at', '<=', now()->subMinutes(15))
-            ->each(function (Payment $payment) use (&$synced) {
+            ->eachById(function (Payment $payment) use (&$synced): void {
                 try {
-                    $gateway = $this->resolveGateway($payment->gateway);
-                    $result  = $gateway->verify($payment->gateway_transaction_id);
-                    $status  = $result['status'];
-
-                    if ($status !== 'pending') {
-                        DB::transaction(function () use ($payment, $result, $status, &$synced) {
-                            $lockedPayment = Payment::query()
-                                ->whereKey($payment->getKey())
-                                ->lockForUpdate()
-                                ->first();
-
-                            if (!$lockedPayment || !$lockedPayment->isPending()) {
-                                return;
-                            }
-
-                            $verifiedAmount = (float) ($result['amount'] ?? 0);
-                            if ($verifiedAmount > 0 && round($verifiedAmount, 2) !== round((float) $lockedPayment->amount, 2)) {
-                                Log::warning("syncPendingPayments — montant incohérent pour Payment#{$lockedPayment->id}.", [
-                                    'expected_amount' => (float) $lockedPayment->amount,
-                                    'received_amount' => $verifiedAmount,
-                                ]);
-
-                                return;
-                            }
-
-                            $updates = [
-                                'status' => $status,
-                                'metadata' => $result['metadata'],
-                            ];
-
-                            if ($status === 'approved' && $lockedPayment->paid_at === null) {
-                                $updates['paid_at'] = now();
-                            }
-
-                            if ($status === 'refunded' && $lockedPayment->refunded_at === null) {
-                                $updates['refunded_at'] = now();
-                            }
-
-                            $lockedPayment->update($updates);
-                            $synced++;
-
-                            if ($status === 'approved' && $lockedPayment->payable_type === ServiceRequest::class && $lockedPayment->payable) {
-                                app(RequestService::class)->markAsPaid($lockedPayment->payable);
-                            }
-
-                            if (
-                                $status === 'approved'
-                                && ($lockedPayment->metadata['purpose'] ?? null) === 'subscription_plan_change'
-                                && filled($lockedPayment->metadata['subscription_plan'] ?? null)
-                                && $lockedPayment->user instanceof User
-                            ) {
-                                app(SubscriptionService::class)->activateForUser(
-                                    $lockedPayment->user,
-                                    (string) $lockedPayment->metadata['subscription_plan'],
-                                    'payment',
-                                    false,
-                                );
-                            }
-
-                            Log::info("Payment#{$lockedPayment->id} synchronisé : {$status}.");
-                        });
+                    if ($this->reconcile($payment)) {
+                        $synced++;
                     }
-                } catch (\Throwable $e) {
-                    Log::error("syncPendingPayments — Payment#{$payment->id} : {$e->getMessage()}");
+                } catch (RuntimeException) {
+                    Log::warning('Vérification FedaPay indisponible.', ['payment_id' => $payment->id]);
                 }
             });
 
@@ -519,13 +559,14 @@ class PaymentService
 
         $serviceRequest = ServiceRequest::query()
             ->with('publicServiceRequest')
+            ->lockForUpdate()
             ->find($serviceRequestId);
 
         if (! $serviceRequest instanceof ServiceRequest) {
             throw new AuthorizationException("La prestation sélectionnée est introuvable.");
         }
 
-        if ($serviceRequest->status !== ServiceRequest::STATUS_QUOTED || $serviceRequest->amount === null) {
+        if (! $serviceRequest->hasPayableQuote()) {
             throw new AuthorizationException("Cette prestation n'est pas prête pour le paiement.");
         }
 

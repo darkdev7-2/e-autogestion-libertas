@@ -37,7 +37,8 @@ class DocumentPolicy
      */
     public function create(User $user): bool
     {
-        return !$user->hasAppRole('partner'); // Partners cannot upload documents
+        return ! $user->hasAppRole('partner')
+            && (! $user->hasAppRole('client') || $user->hasVerifiedContact());
     }
 
     public function createForVehicle(User $user, Vehicle $vehicle): bool
@@ -58,13 +59,19 @@ class DocumentPolicy
      */
     public function update(User $user, Document $document): bool
     {
-        return $user->isElevatedBackofficeUser() || $user->id === $document->user_id;
+        return ($user->isElevatedBackofficeUser() || $user->id === $document->user_id)
+            && $document->vehicle !== null;
     }
 
     /**
      * Determine whether the user can delete the model.
      */
     public function delete(User $user, Document $document): bool
+    {
+        return $this->deleteAny($user);
+    }
+
+    public function deleteAny(User $user): bool
     {
         return $user->hasAppRole('admin');
     }

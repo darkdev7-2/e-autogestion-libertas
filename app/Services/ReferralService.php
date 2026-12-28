@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\Parrainage;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ReferralService
 {
@@ -79,8 +81,51 @@ class ReferralService
 
     public function paginateForAdmin(array $filters): LengthAwarePaginator
     {
-        $query = Parrainage::query()->with(['parrain', 'filleul']);
+        $query = $this->adminQuery($filters)->with(['parrain.activeSubscription', 'filleul']);
 
+        if (!empty($filters['status'])) {
+            $query->where('statut', $filters['status']);
+        } else {
+            $query->orderByRaw('CASE WHEN statut = ? THEN 0 ELSE 1 END', ['pending']);
+        }
+
+        return $query->latest()->orderByDesc('id')->paginate(config('libertas.admin_list_per_page'))->withQueryString();
+    }
+
+    public function statusCountsForAdmin(array $filters): array
+    {
+        $counts = $this->adminQuery($filters)->toBase()
+            ->select('statut')->selectRaw('COUNT(*) AS total')->groupBy('statut')->pluck('total', 'statut');
+
+        return [
+            'pending' => (int) $counts->get('pending', 0),
+            'validated' => (int) $counts->get('validated', 0),
+            'rejected' => (int) $counts->get('rejected', 0),
+            'total' => (int) $counts->sum(),
+        ];
+    }
+
+    public function pendingRewardPreviews(iterable $sponsorships): array
+    {
+        $previews = [];
+        $byPlan = [];
+
+        foreach ($sponsorships as $sponsorship) {
+            if ($sponsorship->statut !== 'pending' || !$sponsorship->parrain) {
+                continue;
+            }
+
+            $subscription = $sponsorship->parrain->activeSubscription;
+            $planCode = $subscription?->isActive() ? $subscription->plan : 'starter';
+            $previews[$sponsorship->id] = $byPlan[$planCode] ??= $this->subscriptionService->referralRewardSnapshotForPlan($planCode);
+        }
+
+        return $previews;
+    }
+
+    private function adminQuery(array $filters): Builder
+    {
+        $query = Parrainage::query();
         $search = trim((string) ($filters['search'] ?? ''));
         if ($search !== '') {
             $query->where(function ($builder) use ($search): void {
@@ -94,10 +139,6 @@ class ReferralService
             });
         }
 
-        if (!empty($filters['status'])) {
-            $query->where('statut', $filters['status']);
-        }
-
         if (!empty($filters['date_from'])) {
             $query->whereDate('created_at', '>=', $filters['date_from']);
         }
@@ -106,17 +147,24 @@ class ReferralService
             $query->whereDate('created_at', '<=', $filters['date_to']);
         }
 
-        return $query->latest()->paginate(20)->withQueryString();
+        return $query;
     }
 
     public function validate(Parrainage $parrainage): void
     {
-        if ($parrainage->statut === 'validated') {
-            return;
-        }
-
         DB::transaction(function () use ($parrainage): void {
+            $parrainage = Parrainage::query()->lockForUpdate()->findOrFail($parrainage->id);
+            if ($parrainage->statut === 'validated') {
+                return;
+            }
+            if ($parrainage->statut !== 'pending') {
+                throw ValidationException::withMessages(['parrainage' => __('admin_referrals.already_processed')]);
+            }
+
             $parrainage->loadMissing('parrain');
+            if (!$parrainage->parrain) {
+                throw ValidationException::withMessages(['parrainage' => __('admin_referrals.sponsor_unavailable')]);
+            }
 
             $rewardSnapshot = $this->subscriptionService->rewardSnapshotForUser($parrainage->parrain);
             $rewards = $rewardSnapshot['rewards'] ?? [];
@@ -136,13 +184,14 @@ class ReferralService
                     $parrainage->id,
                 );
             }
-        });
+        }, 3);
     }
 
     public function reject(Parrainage $parrainage): void
     {
-        $parrainage->update([
-            'statut' => 'rejected',
-        ]);
+        $changed = Parrainage::query()->whereKey($parrainage->id)->where('statut', 'pending')->update(['statut' => 'rejected']);
+        if (!$changed) {
+            throw ValidationException::withMessages(['parrainage' => __('admin_referrals.already_processed')]);
+        }
     }
 }

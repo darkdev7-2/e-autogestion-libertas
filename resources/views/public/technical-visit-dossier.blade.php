@@ -141,14 +141,6 @@
         padding: 1.75rem;
     }
 
-    .technical-visit-dossier-amount {
-        font-size: clamp(2rem, 4vw, 2.8rem);
-        line-height: 1;
-        letter-spacing: -0.05em;
-        font-weight: 800;
-        color: var(--autosur-ink);
-    }
-
     .technical-visit-dossier-note {
         padding: 1rem 1.05rem;
         border-radius: 1rem;
@@ -217,6 +209,9 @@
             <div class="technical-visit-dossier-meta">
                 <span class="technical-visit-dossier-pill technical-visit-dossier-pill--primary">{{ $statusLabel }}</span>
                 <span class="technical-visit-dossier-pill">{{ __('Dossier :number', ['number' => $serviceRequest->referenceNumber()]) }}</span>
+                @if ($type = $serviceRequest->vehicleTypeLabel())
+                    <span class="technical-visit-dossier-pill">{{ $type }}</span>
+                @endif
                 @if($serviceRequest->vehicle?->immatriculation)
                     <span class="technical-visit-dossier-pill">{{ $serviceRequest->vehicle->immatriculation }}</span>
                 @elseif($publicRequest?->immatriculation)
@@ -286,9 +281,9 @@
                     <h2 class="technical-visit-dossier-section-title">{{ __('Prochaine étape') }}</h2>
                     <p class="technical-visit-dossier-section-copy">{{ __('Ce bloc vous montre ce qui peut être fait maintenant, sans ouvrir un espace client complet.') }}</p>
 
-                    @if($serviceRequest->status === \App\Models\ServiceRequest::STATUS_QUOTED && $serviceRequest->amount !== null)
-                        <div class="technical-visit-dossier-amount">{{ number_format((float) $serviceRequest->amount, 0, ',', ' ') }} FCFA</div>
-                        <div class="technical-visit-dossier-note">{{ __('Le devis est prêt. Vous pouvez lancer le paiement FedaPay avec MTN Mobile Money, Moov Money ou carte bancaire.') }}</div>
+                    @if($serviceRequest->hasPayableQuote())
+                        <x-request.quote-breakdown :service-request="$serviceRequest" />
+                        <div class="technical-visit-dossier-note">{{ __('Le devis est prêt. Vous pouvez le régler sur la page sécurisée de FedaPay.') }}</div>
                         <a href="{{ route('public.technical-visit.dossier.payment', $serviceRequest->public_access_token) }}" class="ud-main-btn">
                             {{ __('Payer ce devis') }}
                         </a>

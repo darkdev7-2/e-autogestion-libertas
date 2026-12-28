@@ -57,7 +57,7 @@ class NotificationPreferenceService
             $payload = [
                 'preferred_channel' => (string) $validated['preferred_channel'],
                 'reminders_enabled' => (bool) $validated['reminders_enabled'],
-                'email_enabled' => in_array('email', $allowedChannels, true) && (bool) $validated['email_enabled'],
+                'email_enabled' => filled($user->email) && in_array('email', $allowedChannels, true) && (bool) $validated['email_enabled'],
                 'sms_enabled' => in_array('sms', $allowedChannels, true) && (bool) $validated['sms_enabled'],
                 'whatsapp_enabled' => in_array('whatsapp', $allowedChannels, true) && (bool) $validated['whatsapp_enabled'],
             ];
@@ -110,7 +110,7 @@ class NotificationPreferenceService
         $payload = [
             'preferred_channel' => (string) $preferences->preferred_channel,
             'reminders_enabled' => (bool) $preferences->reminders_enabled,
-            'email_enabled' => in_array('email', $allowedChannels, true) && (bool) $preferences->email_enabled,
+            'email_enabled' => filled($user->email) && in_array('email', $allowedChannels, true) && (bool) $preferences->email_enabled,
             'sms_enabled' => in_array('sms', $allowedChannels, true) && (bool) $preferences->sms_enabled,
             'whatsapp_enabled' => in_array('whatsapp', $allowedChannels, true) && (bool) $preferences->whatsapp_enabled,
         ];
@@ -121,8 +121,11 @@ class NotificationPreferenceService
             'whatsapp' => $payload['whatsapp_enabled'],
         ])->filter()->keys()->all();
 
-        if ($payload['reminders_enabled'] && $enabledChannels === [] && in_array('email', $allowedChannels, true)) {
+        if ($payload['reminders_enabled'] && $enabledChannels === [] && filled($user->email) && in_array('email', $allowedChannels, true)) {
             $payload['email_enabled'] = true;
+        }
+        if ($user->usesPhoneAccess() && $enabledChannels === []) {
+            $payload['reminders_enabled'] = false;
         }
 
         $payload['preferred_channel'] = $this->resolvePreferredChannel($payload);

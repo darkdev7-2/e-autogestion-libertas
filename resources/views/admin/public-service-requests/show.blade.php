@@ -1,310 +1,212 @@
 @extends('layouts.admin')
 
-@section('title', __('Demande publique') . ' ' . $publicServiceRequest->referenceNumber())
-@section('header', __('Demande publique'))
-
-@section('content')
 @php
-    $statusLabels = [
-        \App\Models\PublicServiceRequest::STATUS_NEW => __('Nouveau'),
-        \App\Models\PublicServiceRequest::STATUS_CONTACTED => __('Contacté'),
-        \App\Models\PublicServiceRequest::STATUS_QUALIFIED => __('Qualifié'),
-        \App\Models\PublicServiceRequest::STATUS_CONVERTED => __('Converti'),
-        \App\Models\PublicServiceRequest::STATUS_CANCELLED => __('Annulé'),
+    $entry = $publicServiceRequest;
+    $reference = $entry->referenceNumber();
+    $title = __('Demande publique').' '.$reference;
+    $converted = $entry->convertedServiceRequest;
+    $statuses = [
+        \App\Models\PublicServiceRequest::STATUS_NEW => ['primary', __('Nouveau')],
+        \App\Models\PublicServiceRequest::STATUS_CONTACTED => ['info', __('Contacté')],
+        \App\Models\PublicServiceRequest::STATUS_QUALIFIED => ['success', __('Qualifié')],
+        \App\Models\PublicServiceRequest::STATUS_CONVERTED => ['secondary', __('Converti')],
+        \App\Models\PublicServiceRequest::STATUS_CANCELLED => ['warning', __('Annulé')],
     ];
-
-    $pickupLabels = [
-        \App\Models\PublicServiceRequest::PICKUP_DROPOFF => __('Le demandeur veut déposer le véhicule.'),
-        \App\Models\PublicServiceRequest::PICKUP_AUTOSUR => __('Le demandeur souhaite une récupération du véhicule par AutoSûr.'),
-        \App\Models\PublicServiceRequest::PICKUP_CALLBACK => __('Le demandeur veut d’abord être rappelé.'),
-    ];
-
-    $statusBadgeClasses = [
-        \App\Models\PublicServiceRequest::STATUS_NEW => 'autosur-status-badge autosur-status-badge--primary',
-        \App\Models\PublicServiceRequest::STATUS_CONTACTED => 'autosur-status-badge autosur-status-badge--info',
-        \App\Models\PublicServiceRequest::STATUS_QUALIFIED => 'autosur-status-badge autosur-status-badge--success',
-        \App\Models\PublicServiceRequest::STATUS_CONVERTED => 'autosur-status-badge autosur-status-badge--secondary',
-        \App\Models\PublicServiceRequest::STATUS_CANCELLED => 'autosur-status-badge autosur-status-badge--warning',
-    ];
-
-    $pickupShortLabels = [
+    [$statusStyle, $statusLabel] = $statuses[$entry->status] ?? ['secondary', __('Statut inconnu')];
+    $isConverted = $entry->status === \App\Models\PublicServiceRequest::STATUS_CONVERTED;
+    $pickup = match ($entry->pickup_mode) {
         \App\Models\PublicServiceRequest::PICKUP_DROPOFF => __('Dépôt'),
         \App\Models\PublicServiceRequest::PICKUP_AUTOSUR => __('Récupération AutoSûr'),
         \App\Models\PublicServiceRequest::PICKUP_CALLBACK => __('Rappel d’abord'),
-    ];
-
-    $requestedSlot = trim(collect([
-        optional($publicServiceRequest->requested_date)->format('d/m/Y'),
-        optional($publicServiceRequest->requested_time)->format('H:i'),
-    ])->filter()->implode(' · '));
-
-    $vehicleSummary = trim(($publicServiceRequest->vehicle_make ?? '') . ' ' . ($publicServiceRequest->vehicle_model ?? ''));
-    $convertedRequest = $publicServiceRequest->convertedServiceRequest;
+        default => __('À confirmer'),
+    };
+    $slot = collect([$entry->requested_date?->format('d/m/Y'), $entry->requested_time?->format('H:i')])->filter()->implode(' · ');
+    $vehicleName = implode(' · ', array_filter([
+        \App\Models\Vehicle::typeLabel($entry->type_vehicule),
+        trim($entry->vehicle_make.' '.$entry->vehicle_model),
+    ]));
+    $phoneLink = preg_replace('/[^\d+]/', '', $entry->phone ?? '');
 @endphp
 
-@if(session('success'))
-    <x-ui.flash class="mb-4" type="success" :message="session('success')" />
-@endif
+@section('title', $title)
+@section('inline-feedback', 'yes')
 
-@if(session('error'))
-    <x-ui.flash class="mb-4" type="error" :message="session('error')" />
-@endif
+@section('header')
+    {{ __('Demande publique') }} <span class="text-nowrap">{{ $reference }}</span>
+@endsection
 
-<div class="autosur-public-request-page">
-    <div class="autosur-public-request-page__lead">
-        <p class="autosur-request-kicker mb-2">{{ __('Demandes publiques') }}</p>
-        <div class="autosur-public-request-page__head">
-            <div class="autosur-public-request-page__intro">
-                <h2 class="autosur-public-request-page__title">{{ __('Demande publique') . ' ' . $publicServiceRequest->referenceNumber() }}</h2>
-                <p class="autosur-public-request-page__copy">{{ __('Clarifiez ici le besoin, posez l’état juste, puis décidez à quel moment le dossier doit entrer dans le circuit opérationnel AutoSûr.') }}</p>
+@section('breadcrumb')
+    <x-breadcrumb :items="[
+        ['label' => __('Demandes publiques'), 'url' => route('admin.public-service-requests.index')],
+        ['label' => $reference],
+    ]" />
+@endsection
+
+@section('page-actions')
+    <x-ui.badge :status="$statusStyle" :label="$statusLabel" />
+@endsection
+
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-request-record.css') }}?v={{ filemtime(public_path('assets/css/admin-request-record.css')) }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-public-request.css') }}?v={{ filemtime(public_path('assets/css/admin-public-request.css')) }}">
+@endpush
+
+@section('content')
+    <div class="request-record">
+        @if (session('success'))
+            <x-ui.flash class="mb-3" type="success" :message="session('success')" />
+        @endif
+        @if (session('error'))
+            <x-ui.flash class="mb-3" type="error" :message="session('error')" />
+        @endif
+
+        <div class="public-request-top @if ($converted || auth()->user()->can('convert', $entry)) public-request-top-with-action @endif">
+            <div class="admin-card public-request-overview">
+                <section class="request-record-panel" aria-labelledby="public-request-contact">
+                    <h2 id="public-request-contact">
+                        <span class="admin-record-icon"><i class="bi bi-person" aria-hidden="true"></i></span>
+                        {{ __('Coordonnées') }}
+                    </h2>
+                    <div class="d-grid gap-1">
+                        <strong>{{ $entry->full_name }}</strong>
+                        @if ($phoneLink)
+                            <a href="tel:{{ $phoneLink }}">{{ $entry->phone }}</a>
+                        @elseif ($entry->phone)
+                            <span>{{ $entry->phone }}</span>
+                        @endif
+                        @if ($entry->email)
+                            <a href="mailto:{{ $entry->email }}">{{ $entry->email }}</a>
+                        @endif
+                    </div>
+                </section>
+
+                <section class="request-record-panel" aria-labelledby="public-request-vehicle">
+                    <h2 id="public-request-vehicle">
+                        <span class="admin-record-icon"><i class="bi bi-car-front" aria-hidden="true"></i></span>
+                        {{ __('Véhicule') }}
+                    </h2>
+                    <div class="d-grid gap-1">
+                        <strong>{{ $entry->immatriculation ?: __('À préciser') }}</strong>
+                        @if ($vehicleName !== '')
+                            <span class="text-body-secondary">{{ $vehicleName }}</span>
+                        @endif
+                    </div>
+                </section>
             </div>
 
-            @if($convertedRequest)
-                <div class="autosur-public-request-page__actions">
-                    <a href="{{ route('admin.requests.show', $convertedRequest) }}" class="btn btn-light border fw-semibold rounded-pill px-3">
-                        {{ __('Ouvrir la prestation') }}
-                    </a>
-                    @if($convertedRequest->hasPublicAccess())
-                        <a href="{{ route('public.technical-visit.dossier.show', $convertedRequest->public_access_token) }}" class="btn btn-outline-primary fw-semibold rounded-pill px-3" target="_blank" rel="noopener">
-                            {{ __('Ouvrir le lien public') }}
-                        </a>
-                    @endif
-                </div>
+            @if ($converted)
+                <section class="admin-card request-record-panel" aria-labelledby="public-request-linked">
+                    <h2 id="public-request-linked">
+                        <span class="admin-record-icon"><i class="bi bi-link-45deg" aria-hidden="true"></i></span>
+                        {{ __('Prestation liée') }}
+                    </h2>
+                    <p class="fw-semibold mb-2">{{ $converted->referenceNumber() }}</p>
+                    <div class="request-record-buttons">
+                        <a class="btn btn-primary" href="{{ route('admin.requests.show', $converted) }}">{{ __('Ouvrir la prestation') }}</a>
+                        @if ($converted->hasPublicAccess())
+                            <a class="btn btn-outline-secondary" href="{{ route('public.technical-visit.dossier.show', $converted->public_access_token) }}"
+                               target="_blank" rel="noopener">
+                                {{ __('Ouvrir le lien public') }}
+                            </a>
+                        @endif
+                    </div>
+                </section>
+            @else
+                @can('convert', $entry)
+                    <section class="admin-card request-record-panel request-record-action" aria-labelledby="public-request-action">
+                        <h2 id="public-request-action">
+                            <span class="admin-record-icon"><i class="bi bi-arrow-right-square" aria-hidden="true"></i></span>
+                            {{ __('Conversion') }}
+                        </h2>
+                        @include('admin.public-service-requests.conversion')
+                    </section>
+                @endcan
             @endif
         </div>
-    </div>
 
-<div class="card content-card autosur-public-request-workbench autosur-public-request-workbench--intake border-0 shadow-sm">
-    <div class="card-body p-0">
-        <div class="autosur-public-request-head">
-            <div class="autosur-public-request-summary">
-                <p class="autosur-request-kicker mb-2">{{ __('Lecture rapide') }}</p>
-                <h3 class="autosur-public-request-title">{{ $publicServiceRequest->full_name }}</h3>
-                <p class="autosur-public-request-copy">
-                    {{ __('Besoin envoyé pour :vehicle.', ['vehicle' => $vehicleSummary !== '' ? $vehicleSummary : __('un véhicule à préciser')]) }}
-                    {{ $pickupLabels[$publicServiceRequest->pickup_mode] ?? __('Le mode de prise en charge reste à confirmer.') }}
-                </p>
-            </div>
-
-            <div class="autosur-public-request-pills">
-                <span class="autosur-public-request-pill autosur-public-request-pill--strong">{{ $publicServiceRequest->referenceNumber() }}</span>
-                <span class="autosur-public-request-pill">{{ $publicServiceRequest->immatriculation }}</span>
-                @if($requestedSlot !== '')
-                    <span class="autosur-public-request-pill">{{ $requestedSlot }}</span>
-                @endif
-                <span class="autosur-public-request-pill">{{ $pickupShortLabels[$publicServiceRequest->pickup_mode] ?? __('À confirmer') }}</span>
-            </div>
-        </div>
-
-        <div class="autosur-public-request-grid">
-            <div class="autosur-public-request-main">
-                <section class="autosur-public-request-section">
-                    <div class="autosur-public-request-section__head">
-                        <h3 class="autosur-public-request-section__title">{{ __('Contact et véhicule') }}</h3>
-                        <p class="autosur-public-request-section__copy">{{ __('Les informations réellement reçues depuis le site public, sans bruit supplémentaire.') }}</p>
+        <div class="public-request-body">
+            <section class="admin-card request-record-panel" aria-labelledby="public-request-details">
+                <h2 id="public-request-details">
+                    <span class="admin-record-icon"><i class="bi bi-calendar-event" aria-hidden="true"></i></span>
+                    {{ __('Détails de la demande') }}
+                </h2>
+                <dl class="request-record-facts public-request-facts">
+                    <div>
+                        <dt>{{ __('Créneau souhaité') }}</dt>
+                        <dd>{{ $slot ?: __('À confirmer') }}</dd>
                     </div>
-
-                    <dl class="autosur-public-request-facts">
-                        <div class="autosur-public-request-fact">
-                            <dt>{{ __('Nom') }}</dt>
-                            <dd>{{ $publicServiceRequest->full_name }}</dd>
-                        </div>
-
-                        <div class="autosur-public-request-fact">
-                            <dt>{{ __('Téléphone') }}</dt>
-                            <dd>{{ $publicServiceRequest->phone }}</dd>
-                        </div>
-
-                        <div class="autosur-public-request-fact">
-                            <dt>{{ __('Email') }}</dt>
-                            <dd>{{ $publicServiceRequest->email ?: __('Non renseigné') }}</dd>
-                        </div>
-
-                        <div class="autosur-public-request-fact">
-                            <dt>{{ __('Immatriculation') }}</dt>
-                            <dd>{{ $publicServiceRequest->immatriculation }}</dd>
-                        </div>
-
-                        <div class="autosur-public-request-fact autosur-public-request-fact--full">
-                            <dt>{{ __('Véhicule') }}</dt>
-                            <dd>{{ $vehicleSummary !== '' ? $vehicleSummary : __('À préciser') }}</dd>
-                        </div>
-                    </dl>
-                </section>
-
-                <section class="autosur-public-request-section">
-                    <div class="autosur-public-request-section__head">
-                        <h3 class="autosur-public-request-section__title">{{ __('Ce qui est demandé') }}</h3>
-                        <p class="autosur-public-request-section__copy">{{ __('Le créneau espéré, la logistique attendue et le contexte libre à garder en tête avant de rappeler ou convertir.') }}</p>
+                    <div>
+                        <dt>{{ __('Mode de prise en charge') }}</dt>
+                        <dd>{{ $pickup }}</dd>
                     </div>
-
-                    <dl class="autosur-public-request-facts">
-                        <div class="autosur-public-request-fact">
-                            <dt>{{ __('Créneau souhaité') }}</dt>
-                            <dd>{{ $requestedSlot !== '' ? $requestedSlot : __('À confirmer') }}</dd>
-                        </div>
-
-                        <div class="autosur-public-request-fact">
-                            <dt>{{ __('Mode de prise en charge') }}</dt>
-                            <dd>{{ $pickupShortLabels[$publicServiceRequest->pickup_mode] ?? __('À confirmer') }}</dd>
-                        </div>
-
-                        @if($publicServiceRequest->pickup_address)
-                            <div class="autosur-public-request-fact autosur-public-request-fact--full">
-                                <dt>{{ __('Adresse de récupération') }}</dt>
-                                <dd>{{ $publicServiceRequest->pickup_address }}</dd>
-                            </div>
-                        @endif
-                    </dl>
-
-                    @if($publicServiceRequest->notes)
-                        <div class="autosur-public-request-inline-note">
-                            <span class="autosur-public-request-inline-note__label">{{ __('Note du demandeur') }}</span>
-                            <p class="mb-0">{{ $publicServiceRequest->notes }}</p>
+                    @if ($entry->pickup_address)
+                        <div class="public-request-wide">
+                            <dt>{{ __('Adresse de récupération') }}</dt>
+                            <dd>{{ $entry->pickup_address }}</dd>
                         </div>
                     @endif
-                </section>
-            </div>
-
-            <aside class="autosur-public-request-rail">
-                <section class="autosur-public-request-rail-section">
-                    <div class="autosur-public-request-section__head">
-                        <p class="autosur-request-kicker mb-2">{{ __('Qualification') }}</p>
-                        <h3 class="autosur-public-request-section__title">{{ __('Suivi interne') }}</h3>
-                        <p class="autosur-public-request-section__copy">{{ __('Posez ici ce qui est confirmé, ce qui reste flou et le bon état du dossier.') }}</p>
-                    </div>
-
-                    <form method="POST" action="{{ route('admin.public-service-requests.update', $publicServiceRequest) }}" class="autosur-public-request-form">
-                        @csrf
-                        @method('PATCH')
-
-                        <div class="autosur-public-request-field">
-                            <label for="status" class="form-label fw-semibold">{{ __('Statut') }}</label>
-                            <select id="status" name="status" class="form-select @error('status') is-invalid @enderror">
-                                @foreach($statusLabels as $statusValue => $statusLabel)
-                                    <option value="{{ $statusValue }}" @selected(old('status', $publicServiceRequest->status) === $statusValue)>{{ $statusLabel }}</option>
-                                @endforeach
-                            </select>
-                            <x-input-error :messages="$errors->get('status')" />
+                    @if ($entry->notes)
+                        <div class="public-request-wide">
+                            <dt>{{ __('Note du demandeur') }}</dt>
+                            <dd class="request-record-description">{{ $entry->notes }}</dd>
                         </div>
+                    @endif
+                </dl>
+            </section>
 
-                        <div class="autosur-public-request-field">
-                            <label for="admin_notes" class="form-label fw-semibold">{{ __('Note interne') }}</label>
-                            <textarea
-                                id="admin_notes"
-                                name="admin_notes"
-                                rows="5"
-                                class="form-control @error('admin_notes') is-invalid @enderror"
-                                placeholder="{{ __('Ce que l’équipe a clarifié au téléphone, ce qui reste à confirmer, le contexte utile avant conversion, etc.') }}"
-                            >{{ old('admin_notes', $publicServiceRequest->admin_notes) }}</textarea>
-                            <x-input-error :messages="$errors->get('admin_notes')" />
-                        </div>
-
-                        <button type="submit" class="btn btn-primary fw-bold shadow-sm">
-                            {{ __('Enregistrer le suivi') }}
-                        </button>
-                    </form>
-
-                    <div class="autosur-public-request-divider" aria-hidden="true"></div>
-
-                    <div class="autosur-public-request-section__head">
-                        <p class="autosur-request-kicker mb-2">{{ __('Conversion') }}</p>
-                        <h3 class="autosur-public-request-section__title">{{ __('Faire entrer ce dossier dans AutoSûr') }}</h3>
-                        <p class="autosur-public-request-section__copy">{{ __('Décidez ici si ce besoin reste invité, ou s’il doit être rattaché à un dossier client existant.') }}</p>
-                    </div>
-
-                    @if($convertedRequest)
-                        <div class="autosur-public-request-state">
-                            <span class="autosur-public-request-state__label">{{ __('Prestation liée') }}</span>
-                            <strong class="autosur-public-request-state__value">{{ $convertedRequest->referenceNumber() }}</strong>
-                            <p class="mb-0">{{ __('Cette demande est déjà convertie. Le pilotage principal continue maintenant dans la file prestations.') }}</p>
-                        </div>
-
-                        @if($convertedRequest->hasPublicAccess())
-                            <div class="autosur-request-note">
-                                {{ __('Le dossier invité reste accessible publiquement pour le devis et le paiement.') }}
-                                <div class="mt-2">
-                                    <a href="{{ route('public.technical-visit.dossier.show', $convertedRequest->public_access_token) }}" target="_blank" rel="noopener">
-                                        {{ route('public.technical-visit.dossier.show', $convertedRequest->public_access_token) }}
-                                    </a>
+            @if (auth()->user()->can('update', $entry) || filled($entry->admin_notes))
+                <section class="admin-card request-record-panel" aria-labelledby="public-request-followup">
+                    <h2 id="public-request-followup">
+                        <span class="admin-record-icon"><i class="bi bi-pencil-square" aria-hidden="true"></i></span>
+                        {{ __('Suivi interne') }}
+                    </h2>
+                    @can('update', $entry)
+                        <form method="POST" action="{{ route('admin.public-service-requests.update', $entry) }}" class="request-record-form">
+                            @csrf
+                            @method('PATCH')
+                            @if ($isConverted)
+                                <input type="hidden" name="status" value="{{ $entry->status }}">
+                            @else
+                                <div>
+                                    <label for="status" class="form-label">{{ __('Statut') }}</label>
+                                    <select id="status" name="status" class="form-select @error('status') is-invalid @enderror">
+                                        @foreach ($statuses as $value => [$style, $label])
+                                            @continue($value === \App\Models\PublicServiceRequest::STATUS_CONVERTED)
+                                            <option value="{{ $value }}" @selected(old('status', $entry->status) === $value)>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
+                            @endif
+                            <x-input-error :messages="$errors->get('status')" />
+                            <div>
+                                <label for="admin_notes" class="form-label">{{ __('Note interne') }}</label>
+                                <textarea id="admin_notes" name="admin_notes" rows="2" maxlength="3000"
+                                          class="form-control @error('admin_notes') is-invalid @enderror">{{ old('admin_notes', $entry->admin_notes) }}</textarea>
+                                <x-input-error :messages="$errors->get('admin_notes')" />
                             </div>
-                        @endif
-
-                        <div class="d-grid gap-2">
-                            <a href="{{ route('admin.requests.show', $convertedRequest) }}" class="btn btn-light border fw-semibold">
-                                {{ __('Ouvrir la prestation') }}
-                            </a>
-                        </div>
+                            <div>
+                                <button type="submit" class="btn btn-outline-primary">{{ __('Enregistrer le suivi') }}</button>
+                            </div>
+                        </form>
                     @else
-                        <p class="autosur-public-request-section__copy mb-0">{{ __('Vous pouvez rattacher ce besoin à un client existant, ou le convertir en dossier invité pour poursuivre devis et paiement sans ouvrir de compte complet.') }}</p>
-
-                        <form method="POST" action="{{ route('admin.public-service-requests.convert', $publicServiceRequest) }}" class="autosur-public-request-form">
-                            @csrf
-
-                            <div class="autosur-public-request-field">
-                                <label for="client_id" class="form-label fw-semibold">{{ __('Client à rattacher') }}</label>
-                                <select id="client_id" name="client_id" class="form-select @error('client_id') is-invalid @enderror">
-                                    <option value="">{{ __('Laisser en dossier invité') }}</option>
-                                    @foreach($clients as $client)
-                                        <option value="{{ $client->id }}" @selected((int) old('client_id') === $client->id)>
-                                            {{ $client->name }}{{ $client->phone ? ' · ' . $client->phone : '' }}{{ $client->email ? ' · ' . $client->email : '' }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                                <x-input-error :messages="$errors->get('client_id')" />
-                            </div>
-
-                            <div class="autosur-public-request-field">
-                                <label for="vehicle_id" class="form-label fw-semibold">{{ __('Véhicule existant à rattacher') }}</label>
-                                <select id="vehicle_id" name="vehicle_id" class="form-select @error('vehicle_id') is-invalid @enderror">
-                                    <option value="">{{ __('Aucun véhicule AutoSûr choisi pour le moment') }}</option>
-                                    @foreach($vehicles as $vehicle)
-                                        <option value="{{ $vehicle->id }}" @selected((int) old('vehicle_id') === $vehicle->id)>
-                                            {{ $vehicle->immatriculation }} · {{ trim($vehicle->make . ' ' . $vehicle->model) }} · {{ $vehicle->user?->name ?? __('Client inconnu') }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                                <x-input-error :messages="$errors->get('vehicle_id')" />
-                            </div>
-
-                            <div class="autosur-request-note">
-                                {{ __('Laissez le client vide pour garder ce besoin hors portail client. AutoSûr partagera alors le lien public du dossier pour le devis et le paiement.') }}
-                            </div>
-
-                            <div class="d-grid gap-2">
-                                <a href="{{ route('admin.clients.create') }}" class="btn btn-light border fw-semibold">
-                                    {{ __('Créer plutôt un dossier client') }}
-                                </a>
-
-                                <button type="submit" class="btn btn-success fw-bold shadow-sm">
-                                    {{ __('Convertir en prestation') }}
-                                </button>
-                            </div>
-                        </form>
-                    @endif
-                    @can('delete', $publicServiceRequest)
-                        <div class="autosur-public-request-divider" aria-hidden="true"></div>
-
-                        <div class="autosur-public-request-section__head">
-                            <p class="autosur-request-kicker mb-2 text-danger">{{ __('Correction') }}</p>
-                            <h3 class="autosur-public-request-section__title">{{ __('Supprimer cette demande') }}</h3>
-                            <p class="autosur-public-request-section__copy">{{ __('Utilisez cette action seulement si la demande a ete envoyee par erreur. La suppression reste impossible apres conversion en prestation.') }}</p>
-                        </div>
-
-                        <form method="POST" action="{{ route('admin.public-service-requests.destroy', $publicServiceRequest) }}" class="d-grid" onsubmit="return confirm('{{ __('Supprimer definitivement cette demande publique de la file de qualification ?') }}');">
-                            @csrf
-                            @method('DELETE')
-
-                            <button type="submit" class="btn btn-outline-danger fw-semibold">
-                                {{ __('Supprimer la demande') }}
-                            </button>
-                        </form>
+                        <p class="request-record-description">{{ $entry->admin_notes }}</p>
                     @endcan
                 </section>
-            </aside>
+            @endif
         </div>
+
+        @can('delete', $entry)
+            <details class="admin-card request-record-disclosure public-request-delete">
+                <summary><i class="bi bi-trash" aria-hidden="true"></i>{{ __('Supprimer la demande') }}</summary>
+                <div class="request-record-disclosure-body">
+                    <div>
+                        <x-admin.list-action
+                            :action="route('admin.public-service-requests.destroy', $entry)"
+                            :label="__('Supprimer la demande')"
+                            :confirmation="__('Supprimer definitivement cette demande publique de la file de qualification ?')" />
+                    </div>
+                </div>
+            </details>
+        @endcan
     </div>
-</div>
-</div>
 @endsection

@@ -16,8 +16,7 @@ class PaymentPolicy
     public function view(User $user, Payment $payment): bool
     {
         return $this->isBackofficeViewer($user)
-            || $this->canPartnerView($user, $payment)
-            || $user->id === $payment->user_id;
+            || ($user->isPartnerUser() ? $this->canPartnerView($user, $payment) : $user->id === $payment->user_id);
     }
 
     public function create(User $user): bool
@@ -38,6 +37,11 @@ class PaymentPolicy
     public function update(User $user, Payment $payment): bool
     {
         return $this->isAdmin($user);
+    }
+
+    public function reconcileRefund(User $user, Payment $payment): bool
+    {
+        return $user->isActive() && $this->isAdmin($user);
     }
 
     public function delete(User $user, Payment $payment): bool
@@ -67,27 +71,19 @@ class PaymentPolicy
 
     private function canPartnerView(User $user, Payment $payment): bool
     {
-        if (! $user->hasAppRole('partner')) {
+        if (! $user->isActive()) {
             return false;
         }
 
-        $assignedVehicleIds = $user->assignedVehicles->modelKeys();
+        if ($payment->payable_type === ServiceRequest::class) {
+            $serviceRequest = $payment->payable;
 
-        if ($assignedVehicleIds === []) {
-            return false;
+            return $serviceRequest instanceof ServiceRequest && $serviceRequest->partner_id === $user->id;
         }
 
-        if ($payment->reminder?->vehicle_id !== null && in_array($payment->reminder->vehicle_id, $assignedVehicleIds, true)) {
-            return true;
-        }
+        $vehicleId = $payment->reminder?->vehicle_id;
 
-        if ($payment->payable_type !== ServiceRequest::class) {
-            return false;
-        }
-
-        $serviceRequest = $payment->payable;
-
-        return $serviceRequest instanceof ServiceRequest
-            && ($serviceRequest->partner_id === $user->id || in_array($serviceRequest->vehicle_id, $assignedVehicleIds, true));
+        return $user->id === $payment->user_id
+            || ($vehicleId !== null && $user->assignedVehicles->contains($vehicleId));
     }
 }

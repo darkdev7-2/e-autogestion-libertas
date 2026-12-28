@@ -1,0 +1,116 @@
+.referral-workspace {
+    container-type: inline-size;
+    margin-bottom: 1.5rem;
+}
+
+.referral-shortcuts {
+    margin-bottom: 1rem;
+}
+
+.referral-shortcut {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    gap: 1px 10px;
+    min-height: 70px;
+    padding: 10px 13px;
+    color: var(--admin-ink);
+    font-size: .8125rem;
+    text-decoration: none;
+}
+
+.referral-shortcut .admin-record-icon {
+    grid-row: span 2;
+    width: 2rem;
+    height: 2rem;
+}
+
+.referral-shortcut strong {
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.referral-shortcut-pending .admin-record-icon {
+    background: #fef0c7;
+    color: #854515;
+}
+
+.admin-workspace .referral-shortcut:is(:hover, [aria-current="page"]) {
+    border-color: var(--admin-link);
+    color: var(--admin-link);
+}
+
+.admin-workspace .referral-shortcut[aria-current="page"] {
+    background: var(--admin-tint);
+}
+
+.referral-result-count {
+    padding: .625rem 1rem;
+    color: var(--admin-muted);
+    font-size: .8125rem;
+}
+
+.referral-pending {
+    --bs-table-bg: #fffcf5;
+}
+
+.referral-people {
+    display: grid;
+    gap: .375rem;
+}
+
+.referral-code {
+    color: var(--admin-muted);
+}
+
+.referral-bonuses {
+    margin: .375rem 0 0;
+    padding-inline-start: 1.1rem;
+    font-size: .875rem;
+    list-style: disc;
+}
+
+.referral-actions {
+    gap: 6px;
+}
+
+.referral-more {
+    text-align: end;
+}
+
+.referral-more > summary {
+    list-style: none;
+}
+
+.referral-more > summary::-webkit-details-marker {
+    display: none;
+}
+
+.referral-more[open] form {
+    display: block !important;
+    margin-top: .25rem;
+}
+
+@container (min-width: 58rem) {
+    .referral-table th:first-child { width: 25%; }
+    .referral-table th:nth-child(4) { width: 30%; }
+}
+
+@media screen and (max-width: 1199.98px), screen and (max-width: 1399.98px) and (any-pointer: coarse) {
+    .referral-table.admin-records-table .referral-pending {
+        --bs-table-bg: transparent;
+        background: #fffcf5;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .referral-people {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .referral-table.admin-records-table .referral-bonus-cell {
+        grid-column: 1 / -1;
+    }
+}

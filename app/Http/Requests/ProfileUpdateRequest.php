@@ -21,7 +21,7 @@ class ProfileUpdateRequest extends FormRequest
             'phone' => $this->normalizePhone((string) $this->input('phone', '')),
             'address' => Str::squish((string) $this->input('address', '')),
             'city' => Str::squish((string) $this->input('city', '')),
-            'email' => Str::lower(trim((string) $this->input('email', ''))),
+            'email' => Str::lower(trim((string) $this->input('email', ''))) ?: null,
         ]);
     }
 
@@ -34,11 +34,12 @@ class ProfileUpdateRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'phone' => ['required', 'string', Rule::unique(User::class)->ignore($this->user()->id)],
+            'phone' => ['required', 'string', 'regex:/^\+?[0-9]{8,19}$/D', Rule::unique(User::class)->ignore($this->user()->id),
+                Rule::when($this->user()->usesPhoneAccess(), Rule::in([$this->user()->phone]))],
             'address' => ['nullable', 'string', 'max:255'],
             'city' => ['nullable', 'string', 'max:100'],
             'email' => [
-                'required',
+                $this->user()->usesPhoneAccess() ? 'nullable' : 'required',
                 'string',
                 'lowercase',
                 'email',

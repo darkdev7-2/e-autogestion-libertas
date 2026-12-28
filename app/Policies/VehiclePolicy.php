@@ -55,6 +55,11 @@ class VehiclePolicy
         return $user->hasAppRole('admin') || $user->id === $vehicle->user_id;
     }
 
+    public function deleteOrphan(User $user, Vehicle $vehicle): bool
+    {
+        return $user->isActive() && $user->hasAppRole('admin') && $vehicle->user === null;
+    }
+
     public function export(User $user): bool
     {
         return $user->hasAppRole('admin');

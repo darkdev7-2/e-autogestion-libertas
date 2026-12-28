@@ -1,0 +1,206 @@
+.document-form {
+    --document-padding: clamp(1rem, 2.5vw, 1.5rem);
+    max-width: 68rem;
+    margin-bottom: 1.5rem;
+    container-type: inline-size;
+}
+
+.document-form [hidden] {
+    display: none;
+}
+
+.document-form-section {
+    min-width: 0;
+    padding: var(--document-padding);
+}
+
+.document-form-section h2 {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    margin: 0 0 1rem;
+    font-size: 1.0625rem;
+    font-weight: 600;
+}
+
+.document-form-section h2 i {
+    display: grid;
+    flex: 0 0 2rem;
+    place-items: center;
+    height: 2rem;
+    border-radius: 8px;
+    background: var(--admin-tint);
+    color: var(--admin-link);
+    font-size: .9375rem;
+}
+
+.document-form-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .875rem 1rem;
+}
+
+.document-form-fields + .document-form-fields {
+    margin-top: .875rem;
+}
+
+.document-form .form-label {
+    display: block;
+    font-weight: 500;
+}
+
+.document-form-search {
+    position: relative;
+}
+
+.document-form-search i {
+    position: absolute;
+    inset-inline-start: .75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--admin-muted);
+    pointer-events: none;
+}
+
+.document-form-search input {
+    padding-inline-start: 2.25rem;
+}
+
+.document-form-renewal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem 2rem;
+    margin: 0 0 .875rem;
+    padding: .75rem 1rem;
+    border: 1px solid var(--admin-border);
+    border-radius: 8px;
+    background: var(--admin-surface);
+}
+
+.document-form-renewal dt {
+    color: var(--admin-muted);
+    font-size: .8125rem;
+    font-weight: 500;
+}
+
+.document-form-renewal dd {
+    margin: .25rem 0 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.document-form-columns {
+    border-block-start: 1px solid var(--admin-border);
+}
+
+.document-form-columns > section + section {
+    border-block-start: 1px solid var(--admin-border);
+}
+
+.document-form-upload {
+    padding: 1rem;
+    border: 1px dashed #b7c1df;
+    border-radius: 10px;
+    background: var(--admin-surface);
+}
+
+.document-form-upload input[type="file"] {
+    padding: 0 .625rem;
+}
+
+.document-form-upload input[type="file"]::file-selector-button {
+    min-height: 40px;
+    margin: 0 .625rem 0 -.625rem;
+    border: 0;
+    border-inline-end: 1px solid var(--admin-border);
+    background: var(--admin-tint);
+    color: var(--admin-link);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.document-form-upload input[type="file"]:hover::file-selector-button {
+    background: #e2e9ff;
+}
+
+.document-form-notice {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    margin: .625rem 0 0;
+    padding: .5rem .75rem;
+    border: 1px solid #dae2ff;
+    border-radius: 8px;
+    background: #f4f6ff;
+    color: #303f88;
+    font-size: .8125rem;
+}
+
+.document-form-notice-warning {
+    border-color: #f1dfaa;
+    background: #fffae9;
+    color: #695013;
+}
+
+.document-form-error {
+    margin: 0 0 .625rem;
+    color: var(--bs-form-invalid-color);
+    font-size: .875rem;
+}
+
+.document-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .625rem;
+    padding: .875rem var(--document-padding);
+    border-block-start: 1px solid var(--admin-border);
+}
+
+.document-form-actions .btn {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@container (min-width: 36rem) {
+    .document-form-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .document-form-vehicle-fields {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+
+    .document-form-vehicle-fields > [data-vehicle-search][hidden] + div {
+        grid-column: 1 / -1;
+    }
+}
+
+@container (min-width: 48rem) {
+    .document-form-columns {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+
+    .document-form-columns > section + section {
+        border-block-start: 0;
+        border-inline-start: 1px solid var(--admin-border);
+    }
+}
+
+@container (max-width: 25rem) {
+    .document-form-upload input[type="file"]::file-selector-button {
+        padding-inline: .5rem;
+    }
+
+    .document-form-actions .btn-primary {
+        order: -1;
+    }
+
+    .document-form-actions .btn {
+        width: 100%;
+    }
+}

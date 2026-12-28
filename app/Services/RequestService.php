@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\PublicServiceRequest;
 use App\Models\ServiceRequest;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class RequestService
@@ -17,6 +19,7 @@ class RequestService
     public function __construct(
         protected NotificationService $notificationService,
         protected PublicServiceRequestService $publicServiceRequestService,
+        private readonly ServiceQuotePricing $quotePricing,
     ) {}
 
     /**
@@ -46,6 +49,7 @@ class RequestService
             'client',
             'partner',
             'vehicle',
+            'renewalDocument',
             'publicServiceRequest.convertedBy',
             'payments' => fn ($query) => $query->latest('id'),
         ]);
@@ -60,20 +64,25 @@ class RequestService
     /**
      * Provide a quote (amount) and assign a partner
      */
-    public function provideQuote(ServiceRequest $request, User $adminOrPartner, float $amount, ?int $partnerId = null): ServiceRequest
+    public function provideQuote(ServiceRequest $request, User $actor, array $validated): ServiceRequest
     {
-        if ($request->status !== ServiceRequest::STATUS_PENDING) {
-            throw ValidationException::withMessages([
-                'status' => __('La prestation doit être en attente avant émission du devis.'),
-            ]);
-        }
+        return DB::transaction(function () use ($request, $actor, $validated) {
+            $request = ServiceRequest::query()->lockForUpdate()->findOrFail($request->getKey());
+            if ($request->status !== ServiceRequest::STATUS_PENDING) {
+                throw ValidationException::withMessages([
+                    'status' => __('La prestation doit être en attente avant émission du devis.'),
+                ]);
+            }
+            Gate::forUser($actor)->authorize('quote', $request);
+            if (isset($validated['partner_id'])) {
+                Gate::forUser($actor)->authorize('assign', $request);
+                $request->partner_id = $this->resolveAssignmentPartnerId((int) $validated['partner_id']);
+            }
 
-        return DB::transaction(function () use ($request, $adminOrPartner, $amount, $partnerId) {
-            $resolvedPartnerId = $this->resolvePartnerId($request, $adminOrPartner, $partnerId);
-
+            $quote = $this->quotePricing->snapshot($request, $validated);
+            $amount = $quote['amount'];
             $request->update([
-                'partner_id' => $resolvedPartnerId,
-                'amount' => $amount,
+                ...$quote,
                 'status' => ServiceRequest::STATUS_QUOTED,
             ]);
 
@@ -83,7 +92,9 @@ class RequestService
                     'type' => 'request_quoted',
                     'request_id' => $request->id,
                     'amount' => $amount,
-                    'message' => "Un devis de {$amount} CFA a été émis pour votre demande de prestation. Connectez-vous pour payer."
+                    'message' => $request->hasNoChargeQuote()
+                        ? __('Votre prestation est incluse dans votre formule. Confirmez le devis depuis votre espace.')
+                        : "Un devis de {$amount} CFA a été émis pour votre demande de prestation. Connectez-vous pour payer.",
                 ]);
             }
 
@@ -91,32 +102,43 @@ class RequestService
         });
     }
 
+    public function acceptIncludedQuote(ServiceRequest $request, User $client): void
+    {
+        DB::transaction(function () use ($request, $client): void {
+            $request = ServiceRequest::query()->lockForUpdate()->findOrFail($request->getKey());
+            Gate::forUser($client)->authorize('acceptIncluded', $request);
+
+            $request->update(['status' => ServiceRequest::STATUS_IN_PROGRESS]);
+
+            if ($request->partner instanceof User) {
+                $this->notificationService->sendToUser($request->partner, [
+                    'type' => 'request_confirmed',
+                    'subject' => __('Prestation confirmée'),
+                    'message' => __('Le client a confirmé la prestation :reference. Vous pouvez commencer.', ['reference' => $request->referenceNumber()]),
+                    'request_id' => $request->id,
+                ]);
+            }
+        });
+    }
+
     public function assignPartner(ServiceRequest $request, User $actor, ?int $partnerId): ServiceRequest
     {
-        if (in_array($request->status, [
-            ServiceRequest::STATUS_COMPLETED,
-            ServiceRequest::STATUS_CANCELLED,
-        ], true)) {
-            throw ValidationException::withMessages([
-                'partner_id' => __('Cette prestation ne peut plus être réaffectée à ce stade.'),
-            ]);
-        }
-
         return DB::transaction(function () use ($request, $actor, $partnerId): ServiceRequest {
-            $resolvedPartnerId = $this->resolveAssignmentPartnerId($request, $partnerId);
-            $previousPartnerId = $request->partner_id;
+            $request = ServiceRequest::query()->lockForUpdate()->findOrFail($request->getKey());
+            Gate::forUser($actor)->authorize('assign', $request);
+            $resolvedPartnerId = $this->resolveAssignmentPartnerId($partnerId);
+            if ($request->partner_id === $resolvedPartnerId) {
+                return $request->load('partner');
+            }
 
-            $request->update([
+            $request->forceFill([
                 'partner_id' => $resolvedPartnerId,
-            ]);
+                'partner_started_at' => null,
+            ])->save();
 
-            $request->loadMissing('partner');
+            $request->load('partner');
 
-            if (
-                $resolvedPartnerId !== null
-                && $resolvedPartnerId !== $previousPartnerId
-                && $request->partner instanceof User
-            ) {
+            if ($request->partner instanceof User) {
                 $this->notificationService->sendToUser($request->partner, [
                     'type' => 'request_assigned',
                     'subject' => __('Nouvelle prestation assignée'),
@@ -127,7 +149,7 @@ class RequestService
                 ]);
             }
 
-            return $request->fresh();
+            return $request;
         });
     }
 
@@ -136,11 +158,7 @@ class RequestService
      */
     public function markAsPaid(ServiceRequest $request): void
     {
-        if (in_array($request->status, [ServiceRequest::STATUS_IN_PROGRESS, ServiceRequest::STATUS_COMPLETED], true)) {
-            return;
-        }
-
-        if ($request->status !== ServiceRequest::STATUS_QUOTED) {
+        if (! $request->hasPayableQuote()) {
             return;
         }
 
@@ -157,28 +175,27 @@ class RequestService
         });
     }
 
+    public function startPartnerWork(ServiceRequest $request, User $partner): void
+    {
+        DB::transaction(function () use ($request, $partner): void {
+            $request = ServiceRequest::query()->lockForUpdate()->findOrFail($request->getKey());
+            Gate::forUser($partner)->authorize('startPartnerWork', $request);
+
+            if ($request->partner_started_at === null) {
+                $request->forceFill(['partner_started_at' => now()])->save();
+            }
+        }, 3);
+    }
+
     /**
      * Complete the service request
      */
     public function completeRequest(ServiceRequest $request, User $completedBy): ServiceRequest
     {
-        if ($request->status === ServiceRequest::STATUS_COMPLETED) {
-            return $request;
-        }
+        return DB::transaction(function () use ($request, $completedBy): ServiceRequest {
+            $request = ServiceRequest::query()->lockForUpdate()->findOrFail($request->getKey());
+            Gate::forUser($completedBy)->authorize('complete', $request);
 
-        if ($request->status !== ServiceRequest::STATUS_IN_PROGRESS) {
-            throw ValidationException::withMessages([
-                'status' => __('La prestation doit être payée avant d’être clôturée.'),
-            ]);
-        }
-
-        if ($completedBy->hasAppRole('partner') && $request->partner_id !== $completedBy->id) {
-            throw ValidationException::withMessages([
-                'partner_id' => __('Cette prestation n’est pas assignée à ce partenaire.'),
-            ]);
-        }
-
-        return DB::transaction(function () use ($request): ServiceRequest {
             $request->update(['status' => ServiceRequest::STATUS_COMPLETED]);
 
             if ($request->client instanceof User) {
@@ -278,24 +295,20 @@ class RequestService
 
     public function deleteRequest(ServiceRequest $request): void
     {
-        if (! in_array($request->status, [
-            ServiceRequest::STATUS_PENDING,
-            ServiceRequest::STATUS_QUOTED,
-        ], true)) {
-            throw ValidationException::withMessages([
-                'deletion' => __('Seules les prestations encore en attente ou déjà chiffrées peuvent être supprimées.'),
-            ]);
-        }
-
-        if ($request->payments()->exists()) {
-            throw ValidationException::withMessages([
-                'deletion' => __('Cette prestation ne peut plus être supprimée, car un paiement a déjà été initié ou confirmé.'),
-            ]);
-        }
-
-        $request->loadMissing('publicServiceRequest');
-
         DB::transaction(function () use ($request): void {
+            $request = ServiceRequest::query()->lockForUpdate()->findOrFail($request->getKey());
+            if (! in_array($request->status, [ServiceRequest::STATUS_PENDING, ServiceRequest::STATUS_QUOTED], true)) {
+                throw ValidationException::withMessages([
+                    'deletion' => __('Seules les prestations encore en attente ou déjà chiffrées peuvent être supprimées.'),
+                ]);
+            }
+
+            if ($request->payments()->exists()) {
+                throw ValidationException::withMessages([
+                    'deletion' => __('Cette prestation ne peut plus être supprimée, car un paiement a déjà été initié ou confirmé.'),
+                ]);
+            }
+
             $publicServiceRequest = $request->publicServiceRequest;
 
             $request->delete();
@@ -313,63 +326,33 @@ class RequestService
     /**
      * @return Collection<int, User>
      */
-    public function availablePartnersFor(ServiceRequest $request): Collection
+    public function availablePartners(): Collection
     {
-        if ($request->vehicle) {
-            $assignedPartners = $request->vehicle->partners()
-                ->where('role', 'partner')
-                ->orderBy('name')
-                ->get();
-
-            if ($assignedPartners->isNotEmpty()) {
-                return $assignedPartners;
-            }
-        }
-
-        return User::query()
-            ->where('role', 'partner')
+        return $this->activePartners()
             ->orderBy('name')
             ->get();
     }
 
-    private function resolveAssignmentPartnerId(ServiceRequest $request, ?int $partnerId): ?int
+    private function activePartners(): Builder
+    {
+        return User::query()->where('role', 'partner')->where('status', 'active');
+    }
+
+    private function resolveAssignmentPartnerId(?int $partnerId): ?int
     {
         if ($partnerId === null) {
             return null;
         }
 
-        $isEligiblePartner = $this->availablePartnersFor($request)
-            ->contains(fn (User $partner): bool => $partner->id === $partnerId);
+        $partner = $this->activePartners()->whereKey($partnerId)->lockForUpdate()->first(['id']);
 
-        if (! $isEligiblePartner) {
+        if (! $partner) {
             throw ValidationException::withMessages([
                 'partner_id' => __('Le partenaire sélectionné ne peut pas traiter cette prestation.'),
             ]);
         }
 
-        return $partnerId;
-    }
-
-    private function resolvePartnerId(ServiceRequest $request, User $actor, ?int $partnerId): ?int
-    {
-        if ($actor->hasAppRole('partner')) {
-            return $actor->id;
-        }
-
-        if ($partnerId === null) {
-            return $request->partner_id;
-        }
-
-        $isEligiblePartner = $this->availablePartnersFor($request)
-            ->contains(fn (User $partner): bool => $partner->id === $partnerId);
-
-        if (!$isEligiblePartner) {
-            throw ValidationException::withMessages([
-                'partner_id' => __('Le partenaire sélectionné ne peut pas traiter cette prestation.'),
-            ]);
-        }
-
-        return $partnerId;
+        return $partner->id;
     }
 
 }

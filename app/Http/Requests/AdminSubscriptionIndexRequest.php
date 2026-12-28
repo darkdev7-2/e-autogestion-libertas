@@ -18,6 +18,8 @@ class AdminSubscriptionIndexRequest extends FormRequest
     {
         return [
             'search' => ['nullable', 'string', 'max:120'],
+            'formule' => ['nullable', 'string', 'in:starter,pro,enterprise,unassigned'],
+            'page' => ['sometimes', 'integer', 'min:1'],
         ];
     }
 }

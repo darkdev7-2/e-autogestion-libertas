@@ -18,7 +18,7 @@ class UpdateClientRequest extends FormRequest
     {
         $this->merge([
             'name' => Str::squish((string) $this->input('name', '')),
-            'email' => Str::lower(trim((string) $this->input('email', ''))),
+            'email' => Str::lower(trim((string) $this->input('email', ''))) ?: null,
             'phone' => $this->normalizePhone((string) $this->input('phone', '')),
             'address' => Str::squish((string) $this->input('address', '')),
             'city' => Str::squish((string) $this->input('city', '')),
@@ -32,8 +32,8 @@ class UpdateClientRequest extends FormRequest
 
         return [
             'name'    => ['required', 'string', 'max:255'],
-            'email'   => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique((new User())->getTable(), 'email')->ignore($client)],
-            'phone'   => ['required', 'string', 'max:20'],
+            'email'   => ['nullable', 'string', 'lowercase', 'email', 'max:255', Rule::unique((new User())->getTable(), 'email')->ignore($client)],
+            'phone'   => ['required', 'string', 'regex:/^\+?[0-9]{8,19}$/D'],
             'address' => ['nullable', 'string', 'max:255'],
             'city'    => ['nullable', 'string', 'max:100'],
             'status'  => ['required', 'in:active,inactive'],

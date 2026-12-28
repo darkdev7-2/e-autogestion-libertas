@@ -1,0 +1,160 @@
+.reminder-queue {
+    container-type: inline-size;
+    margin-bottom: 1.5rem;
+}
+
+.reminder-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .625rem;
+    margin-bottom: 1rem;
+}
+
+.reminder-shortcut {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: .625rem;
+    align-content: center;
+    padding: .75rem;
+    color: var(--admin-ink);
+    text-decoration: none;
+}
+
+.admin-workspace .reminder-shortcut:is(:hover, [aria-current="true"]) {
+    border-color: var(--admin-link);
+    color: var(--admin-link);
+}
+
+.admin-workspace .reminder-shortcut[aria-current="true"] {
+    background: var(--admin-tint);
+}
+
+.reminder-shortcut-icon {
+    display: grid;
+    grid-row: span 2;
+    align-self: center;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 8px;
+    background: var(--admin-tint);
+    color: var(--admin-link);
+}
+
+.reminder-shortcut-overdue .reminder-shortcut-icon {
+    background: #fff2d6;
+    color: #815017;
+}
+
+.reminder-shortcut-failed .reminder-shortcut-icon {
+    background: #fdecec;
+    color: #a12735;
+}
+
+.reminder-shortcut-label {
+    color: var(--admin-muted);
+    font-size: .8125rem;
+    line-height: 1.2;
+}
+
+.reminder-shortcut strong {
+    font-size: 1.25rem;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+
+.reminder-result-count {
+    margin: 0;
+    padding: .625rem 1rem;
+    color: var(--admin-muted);
+    font-size: .8125rem;
+    font-weight: 500;
+}
+
+.reminder-meta {
+    margin-top: .125rem;
+    color: var(--admin-muted);
+    font-size: .8125rem;
+}
+
+.reminder-date-details {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 .625rem;
+}
+
+.reminder-date-overdue {
+    color: #8a4717;
+    font-weight: 600;
+}
+
+.reminder-date-today {
+    color: var(--admin-link);
+    font-weight: 600;
+}
+
+.admin-workspace .reminder-table.admin-records-table > tbody > tr > :first-child {
+    grid-column: auto;
+}
+
+.reminder-meta a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: .15em;
+}
+
+.reminder-meta a:hover {
+    color: var(--admin-link);
+}
+
+.reminder-queue .reminder-empty {
+    padding: 1.5rem 1rem !important;
+}
+
+@container (min-width: 40rem) {
+    .reminder-shortcuts {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .reminder-shortcut {
+        padding: .875rem 1rem;
+    }
+}
+
+@container (max-width: 34rem) {
+    .reminder-filters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .reminder-filters > .admin-list-search,
+    .reminder-filters > .admin-filter-actions:has(a) {
+        grid-column: 1 / -1;
+    }
+
+    .reminder-filters .admin-filter-actions > .btn {
+        flex: 1 1 auto;
+    }
+
+    .reminder-table.admin-records-table > tbody > tr {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .reminder-table.admin-records-table > tbody > tr > :last-child {
+        grid-column: 2;
+        grid-row: 1;
+    }
+}
+
+@container (max-width: 21rem) {
+    .reminder-shortcut {
+        column-gap: .5rem;
+        padding: .625rem;
+    }
+
+    .reminder-shortcut-icon {
+        width: 1.625rem;
+        height: 1.625rem;
+    }
+}

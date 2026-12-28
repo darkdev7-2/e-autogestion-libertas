@@ -10,12 +10,38 @@
 @endsection
 
 @section('content')
+    @php
+        $atLimit = $planUsage['at_limit'] ?? false;
+        $initialStatus = $atLimit ? 'archive' : old('statut', 'actif');
+        $initialType = old('type_vehicule', $selectedVehicleType ?? 'auto');
+    @endphp
+
+    @if ($atLimit)
+        <div class="card content-card border-warning mb-4">
+            <div class="card-body">
+                <h2 class="h4 mb-2">{{ __('Limite :plan atteinte', ['plan' => $planUsage['name']]) }}</h2>
+                <p class="fw-semibold mb-2">{{ __(':used sur :limit véhicules actifs', $planUsage) }}</p>
+                <p class="text-muted">
+                    {{ $subscriptionSalesEnabled ? __('Pour ajouter un véhicule actif, archivez-en un ou choisissez une autre formule.') : __('subscription_sales.archive_vehicle') }}
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    @if ($subscriptionSalesEnabled)
+                        <a href="{{ route('client.subscription.show') }}#plan-offers" class="btn btn-primary fw-semibold">{{ __('Comparer les formules') }}</a>
+                    @endif
+                    <a href="{{ route('vehicles.index') }}" class="btn btn-outline-secondary">{{ __('Retour à mes véhicules') }}</a>
+                </div>
+            </div>
+        </div>
+    @else
     <div class="card content-card autosur-toolbar-card border-0 mb-4">
         <div class="card-body d-flex flex-wrap align-items-center gap-3">
             <div class="flex-grow-1">
                 <span class="badge text-bg-primary-subtle text-primary text-uppercase fw-semibold mb-2">{{ __('Nouveau véhicule') }}</span>
                 <h2 class="h4 fw-bold text-dark mb-1">{{ __('Enregistrer un véhicule') }}</h2>
                 <p class="text-muted mb-0">{{ __('Ajoutez un véhicule à votre espace pour suivre ses documents, rappels et renouvellements depuis le tableau de bord.') }}</p>
+                @if ($planUsage !== null)
+                    <p class="small fw-semibold mt-2 mb-0">{{ $planUsage['label'] }} · {{ __(':used sur :limit véhicules actifs', $planUsage) }}</p>
+                @endif
             </div>
             <div class="ms-auto d-flex flex-wrap gap-2 flex-shrink-0">
                 <a href="{{ route('documents.create') }}" class="btn btn-outline-secondary fw-semibold">
@@ -27,14 +53,19 @@
             </div>
         </div>
     </div>
+    @endif
 
+    @if ($atLimit)
+        <details @if ($errors->any() && old('statut') === 'archive') open @endif>
+            <summary class="mb-3 fw-semibold text-primary">{{ __('Enregistrer un véhicule directement en archive') }}</summary>
+    @endif
     <div class="row" x-data="{ 
         make: @js(old('make', '')), 
         model: @js(old('model', '')), 
         immatriculation: @js(old('immatriculation', '')), 
         year: @js(old('year', '')),
-        type_vehicule: @js(old('type_vehicule', 'auto')),
-        statut: @js(old('statut', 'actif'))
+        type_vehicule: @js($initialType),
+        statut: @js($initialStatus)
     }">
         <div class="col-lg-7 col-xl-8">
             <div class="card content-card mb-4">
@@ -45,21 +76,6 @@
                 <form method="POST" action="{{ route('vehicles.store') }}">
                     @csrf
                     <div class="card-body">
-                        @if(auth()->user()->isBackofficeUser() && $clients->isNotEmpty())
-                            <div class="mb-3">
-                                <label for="user_id" class="form-label fw-bold">{{ __('Propriétaire') }} <span class="text-danger">*</span></label>
-                                <select id="user_id" name="user_id" required class="form-select {{ $errors->has('user_id') ? 'is-invalid' : '' }}">
-                                    <option value="">{{ __('Sélectionner un client…') }}</option>
-                                    @foreach($clients as $client)
-                                        <option value="{{ $client->id }}" @selected(old('user_id') == $client->id)>
-                                            {{ $client->name }} ({{ $client->email }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('user_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                            </div>
-                        @endif
-
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label for="make" class="form-label fw-bold">{{ __('Marque') }} <span class="text-danger">*</span></label>
@@ -88,9 +104,9 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label for="year" class="form-label fw-bold">{{ __('Année') }} <span class="text-danger">*</span></label>
-                                <input id="year" type="number" name="year" x-model="year" required
-                                       min="1900" max="{{ date('Y') + 1 }}"
+                                <label for="year" class="form-label fw-bold">{{ __('Année') }} <span class="text-muted fw-normal">({{ __('optionnel') }})</span></label>
+                                <input id="year" type="number" name="year" x-model="year"
+                                       min="1980" max="{{ date('Y') + 1 }}"
                                        class="form-control {{ $errors->has('year') ? 'is-invalid' : '' }}"
                                        placeholder="{{ date('Y') }}">
                                 @error('year')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -100,10 +116,10 @@
                                 <label for="type_vehicule" class="form-label fw-bold">{{ __('Type de véhicule') }} <span class="text-danger">*</span></label>
                                 <select id="type_vehicule" name="type_vehicule" required x-model="type_vehicule"
                                         class="form-select {{ $errors->has('type_vehicule') ? 'is-invalid' : '' }}">
-                                    <option value="auto">{{ __('Automobile') }}</option>
-                                    <option value="moto">{{ __('Moto') }}</option>
-                                    <option value="tricycle">{{ __('Tricycle') }}</option>
-                                    <option value="camion">{{ __('Camion') }}</option>
+                                    <option value="auto" @selected($initialType === 'auto')>{{ __('Voiture') }}</option>
+                                    <option value="moto" @selected($initialType === 'moto')>{{ __('Moto') }}</option>
+                                    <option value="tricycle" @selected($initialType === 'tricycle')>{{ __('Tricycle') }}</option>
+                                    <option value="camion" @selected($initialType === 'camion')>{{ __('Camion') }}</option>
                                 </select>
                                 @error('type_vehicule')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
@@ -112,8 +128,10 @@
                                 <label for="statut" class="form-label fw-bold">{{ __('Statut') }}</label>
                                 <select id="statut" name="statut" x-model="statut"
                                         class="form-select {{ $errors->has('statut') ? 'is-invalid' : '' }}">
-                                    <option value="actif">{{ __('Actif') }}</option>
-                                    <option value="archive">{{ __('Archivé') }}</option>
+                                    @unless ($atLimit)
+                                        <option value="actif" @selected($initialStatus === 'actif')>{{ __('Actif') }}</option>
+                                    @endunless
+                                    <option value="archive" @selected($initialStatus === 'archive')>{{ __('Archivé') }}</option>
                                 </select>
                                 @error('statut')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
@@ -122,10 +140,10 @@
                                 <label for="numero_chassis" class="form-label fw-bold">
                                     {{ __('Numéro de châssis') }} <span class="text-muted fw-normal">({{ __('optionnel') }})</span>
                                 </label>
-                                <input id="numero_chassis" type="text" name="numero_chassis" value="{{ old('numero_chassis') }}"
-                                       class="form-control text-uppercase font-monospace {{ $errors->has('numero_chassis') ? 'is-invalid' : '' }}"
+                                <input id="numero_chassis" type="text" name="vin" value="{{ old('vin') }}"
+                                       class="form-control text-uppercase font-monospace {{ $errors->has('vin') ? 'is-invalid' : '' }}"
                                        placeholder="{{ __('VIN / N° châssis') }}">
-                                @error('numero_chassis')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                @error('vin')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                         </div>
                     </div>
@@ -206,4 +224,7 @@
             </div>
         </div>
     </div>
+    @if ($atLimit)
+        </details>
+    @endif
 @endsection

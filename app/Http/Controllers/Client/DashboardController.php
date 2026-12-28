@@ -47,7 +47,11 @@ class DashboardController extends Controller
         ]);
 
         return view('dashboard', [
-            'vehicles'                 => $stats['vehicles'],
+            'vehicleSummaries'         => $stats['vehicle_summaries'],
+            'approvedVehicleId'        => $stats['approved_vehicle_id'],
+            'vehicleForDocument'       => $stats['vehicle_for_document'],
+            'readyQuote'               => $stats['ready_quote'],
+            'ongoingRequests'         => $stats['ongoing_requests'],
             'vehiclesNeedingAttention' => $stats['vehicles_needing_attention'],
             'upcomingEcheances'        => $stats['upcoming_echeances'],
             'documentsNeedingAction'   => $stats['documents_needing_action'],
@@ -55,10 +59,6 @@ class DashboardController extends Controller
             'subscriptionCard'         => $stats['subscription_card'],
             'primaryActionKind'        => $stats['primary_action_kind'],
             'actionSummary'            => $stats['action_summary'],
-            'totalDocuments'           => $stats['total_documents'],
-            'docValid'                 => $stats['doc_valid'],
-            'docExpiring'              => $stats['doc_expiring'],
-            'docExpired'               => $stats['doc_expired'],
         ]);
     }
 }

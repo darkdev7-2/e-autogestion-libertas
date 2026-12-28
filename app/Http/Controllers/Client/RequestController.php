@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Client;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreServiceRequestRequest;
 use App\Models\ServiceRequest;
+use App\Models\User;
 use App\Services\RequestService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 class RequestController extends Controller
 {
@@ -15,20 +18,24 @@ class RequestController extends Controller
 
     public function index()
     {
-        $this->authorize('viewAny', ServiceRequest::class);
+        $this->authorize('viewClientDashboard', User::class);
 
-        $requests = auth()->user()->serviceRequests()->latest()->get();
+        $requests = auth()->user()->serviceRequests()->with(['vehicle', 'publicServiceRequest'])->latest()->get();
 
         return view('client.requests.index', compact('requests'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $this->authorize('create', ServiceRequest::class);
 
-        $vehicles = auth()->user()->vehicles;
+        $vehicles = $request->user()->vehicles;
+        $type = $request->query('type_prestation');
+        $vehicleId = filter_var($request->query('vehicle_id'), FILTER_VALIDATE_INT);
+        $selectedType = in_array($type, ServiceRequest::requestTypes(), true) ? $type : '';
+        $selectedVehicleId = $vehicleId && $vehicles->contains('id', $vehicleId) ? (string) $vehicleId : '';
 
-        return view('client.requests.create', compact('vehicles'));
+        return view('client.requests.create', compact('vehicles', 'selectedType', 'selectedVehicleId'));
     }
 
     public function store(StoreServiceRequestRequest $request)
@@ -42,7 +49,10 @@ class RequestController extends Controller
 
     public function show(ServiceRequest $serviceRequest)
     {
+        $this->authorize('viewClientDashboard', User::class);
         $this->authorize('view', $serviceRequest);
+
+        $serviceRequest->loadMissing(['vehicle', 'publicServiceRequest', 'renewalDocument']);
 
         return view('client.requests.show', compact('serviceRequest'));
     }
@@ -54,5 +64,13 @@ class RequestController extends Controller
         return redirect()->route('client.payments.create', [
             'service_request_id' => $serviceRequest->id,
         ]);
+    }
+
+    public function acceptIncluded(Request $request, ServiceRequest $serviceRequest): RedirectResponse
+    {
+        $this->requestService->acceptIncludedQuote($serviceRequest, $request->user());
+
+        return redirect()->route('client.requests.show', $serviceRequest)
+            ->with('success', __('La prestation est confirmée.'));
     }
 }

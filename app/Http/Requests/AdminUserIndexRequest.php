@@ -15,17 +15,20 @@ class AdminUserIndexRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge([
-            'search' => Str::squish((string) $this->input('search', '')),
-            'role' => Str::lower(trim((string) $this->input('role', ''))),
-        ]);
+        foreach (['search', 'role', 'status'] as $field) {
+            $value = $this->query($field);
+            if (is_string($value)) {
+                $this->merge([$field => $field === 'search' ? Str::squish($value) : Str::lower(trim($value))]);
+            }
+        }
     }
 
     public function rules(): array
     {
         return [
             'search' => ['nullable', 'string', 'max:255'],
-            'role' => ['nullable', 'string', Rule::in(['admin', 'prestataire', 'collaborateur', 'partner', 'client'])],
+            'role' => ['nullable', 'string', Rule::in(['admin', 'prestataire', 'collaborateur', 'partner', 'client', 'commercial'])],
+            'status' => ['nullable', 'string', Rule::in(['active', 'inactive'])],
         ];
     }
 }

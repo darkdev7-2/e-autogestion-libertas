@@ -11,6 +11,7 @@
         'immatriculation' => __('Immatriculation'),
         'visite_technique' => __('Visite technique'),
         'assurance' => __('Assurance'),
+        'tvm' => __('TVM'),
         'autre' => __('Autre besoin'),
         default => \Illuminate\Support\Str::of((string) $type)->replace('_', ' ')->title()->toString(),
     };

@@ -1,0 +1,63 @@
+.plan-fees-workspace {
+    display: grid;
+    gap: 16px;
+    container-type: inline-size;
+}
+
+.plan-fees-plans {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.plan-fees-plans .btn {
+    min-height: 38px;
+    align-content: center;
+}
+
+.plan-fee-shortcut {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    gap: 1px 10px;
+    min-height: 70px;
+    padding: 10px 13px;
+    color: var(--admin-ink);
+    font-size: .8125rem;
+    text-decoration: none;
+}
+
+.plan-fee-shortcut .admin-record-icon {
+    grid-row: span 2;
+    width: 2rem;
+    height: 2rem;
+}
+
+.plan-fee-shortcut-included .admin-record-icon {
+    background: #ecfdf3;
+    color: #067647;
+}
+
+.plan-fee-shortcut-catalogue .admin-record-icon {
+    background: var(--admin-surface);
+    color: var(--admin-muted);
+}
+
+.plan-fee-shortcut strong {
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.admin-workspace .plan-fee-shortcut:is(:hover, [aria-current="page"]) {
+    border-color: var(--admin-link);
+    color: var(--admin-link);
+}
+
+.admin-workspace .plan-fee-shortcut[aria-current="page"] {
+    background: var(--admin-tint);
+}
+
+.plan-fees-price {
+    font-variant-numeric: tabular-nums;
+}

@@ -16,7 +16,7 @@ class ReportController extends Controller
     {
         $this->authorize('viewReports', User::class);
 
-        $period = $request->validated('period') ?? '30d';
+        $period = $request->validated('period') ?: '30d';
 
         return view('admin.reports.index', [
             'report' => $this->reportService->adminOverview($period),

@@ -10,26 +10,59 @@ use Illuminate\Support\Facades\DB;
 
 class UserAdminService
 {
-    public function paginateForAdminIndex(?string $search, ?string $role, int $perPage = 15): LengthAwarePaginator
+    public function paginateForAdminIndex(?string $search, ?string $role, ?int $perPage = null, ?string $status = null): LengthAwarePaginator
     {
-        return User::query()
-            ->when($role !== null && $role !== '', function (Builder $query) use ($role): void {
-                $query->where('role', $role);
-            })
-            ->when($search !== null && $search !== '', function (Builder $query) use ($search): void {
-                $query->where(function (Builder $searchQuery) use ($search): void {
-                    $searchQuery
-                        ->where('name', 'like', '%' . $search . '%')
-                        ->orWhere('email', 'like', '%' . $search . '%');
-                });
-            })
+        $query = $this->adminQuery($search, $role);
+        if ($status === 'active') {
+            $query->where('status', 'active');
+        } elseif ($status === 'inactive') {
+            $query->where(fn (Builder $query) => $query->where('status', '!=', 'active')->orWhereNull('status'));
+        }
+
+        return $query
             ->latest()
-            ->paginate($perPage);
+            ->orderByDesc('id')
+            ->paginate($perPage ?? config('libertas.admin_list_per_page'));
+    }
+
+    public function adminStatusCounts(?string $search, ?string $role): array
+    {
+        $counts = $this->adminQuery($search, $role)->toBase()
+            ->selectRaw('COUNT(*) AS total, COUNT(CASE WHEN status = ? THEN 1 END) AS active', ['active'])
+            ->first();
+        $total = (int) $counts->total;
+        $active = (int) $counts->active;
+
+        return ['total' => $total, 'active' => $active, 'inactive' => $total - $active];
+    }
+
+    private function adminQuery(?string $search, ?string $role): Builder
+    {
+        $query = User::query();
+
+        if (filled($role)) {
+            $query->where('role', $role);
+        }
+        if (filled($search)) {
+            $query->where(function (Builder $query) use ($search): void {
+                $pattern = '%'.$search.'%';
+                $query->where('name', 'like', $pattern)->orWhere('email', 'like', $pattern);
+
+                if (preg_match('/^[+0-9 ().-]+$/D', $search)) {
+                    $digits = preg_replace('/\D/', '', $search);
+                    if ($digits !== '') {
+                        $query->orWhere('phone', 'like', '%'.$digits.'%');
+                    }
+                }
+            });
+        }
+
+        return $query;
     }
 
     public function create(
         string $name,
-        string $email,
+        ?string $email,
         string $password,
         string $role,
         ?string $phone
@@ -53,7 +86,7 @@ class UserAdminService
     public function update(
         User $user,
         string $name,
-        string $email,
+        ?string $email,
         string $role,
         ?string $phone,
         ?string $password
@@ -78,17 +111,11 @@ class UserAdminService
         });
     }
 
-    public function delete(User $user): void
+    public function toggleStatus(User $user, ?string $targetStatus = null): User
     {
-        DB::transaction(function () use ($user): void {
-            $user->delete();
-        });
-    }
-
-    public function toggleStatus(User $user): User
-    {
-        return DB::transaction(function () use ($user): User {
-            $user->status = $user->status === 'active' ? 'inactive' : 'active';
+        return DB::transaction(function () use ($user, $targetStatus): User {
+            $user = User::query()->lockForUpdate()->findOrFail($user->getKey());
+            $user->status = $targetStatus ?? ($user->status === 'active' ? 'inactive' : 'active');
             $user->save();
 
             if ($user->status === 'inactive') {

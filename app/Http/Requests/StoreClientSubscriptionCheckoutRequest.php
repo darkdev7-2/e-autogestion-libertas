@@ -9,10 +9,10 @@ class StoreClientSubscriptionCheckoutRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {
-        $this->merge([
-            'plan' => strtolower(trim((string) $this->input('plan', ''))),
-            'payment_method' => strtolower(trim((string) $this->input('payment_method', 'card'))),
-        ]);
+        $plan = $this->input('plan');
+        if (is_string($plan)) {
+            $this->merge(['plan' => strtolower(trim($plan))]);
+        }
     }
 
     public function authorize(): bool
@@ -24,12 +24,6 @@ class StoreClientSubscriptionCheckoutRequest extends FormRequest
     {
         return [
             'plan' => ['required', 'string', Rule::in(['starter', 'pro'])],
-            'payment_method' => [
-                Rule::requiredIf(fn (): bool => $this->input('plan') === 'pro'),
-                'nullable',
-                'string',
-                Rule::in(['mtn_open', 'moov', 'card']),
-            ],
         ];
     }
 }

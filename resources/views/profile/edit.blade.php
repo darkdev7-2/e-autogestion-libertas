@@ -3,7 +3,7 @@
 @section('header', __('Mon profil'))
 
 @section('breadcrumb')
-    <x-breadcrumb :items="[['label' => __('Mon profil')]]" />
+    <x-breadcrumb :items="[['label' => __('Mon profil')]]" :home-url="$user->isCommercialUser() ? route('commercial.dashboard') : null" />
 @endsection
 
 @section('content')
@@ -12,6 +12,7 @@
             'admin'         => 'primary',
             'prestataire'   => 'purple',
             'collaborateur' => 'warning',
+            'commercial'   => 'primary',
             'partner'       => 'success',
             'client'        => 'secondary',
         ];
@@ -34,17 +35,17 @@
                         </div>
                     </div>
                     <h3 class="profile-username text-center mb-1">{{ $user->name }}</h3>
-                    <p class="text-muted text-center mb-4">{{ ucfirst($userRole) }}</p>
+                    <p class="text-muted text-center mb-4">{{ $user->isCommercialUser() ? __('commercial.role') : ucfirst($userRole) }}</p>
                     
                     <ul class="list-group list-group-unbordered mb-3">
                         <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <b>Email</b> <span class="text-muted small">{{ $user->email }}</span>
+                            <b>{{ __('E-mail') }}</b> <span class="text-muted small">{{ $user->email }}</span>
                         </li>
                         <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <b>Téléphone</b> <span class="text-muted small">{{ $user->phone ?? 'Non renseigné' }}</span>
+                            <b>{{ __('Téléphone') }}</b> <span class="text-muted small">{{ $user->phone ?? __('Non renseigné') }}</span>
                         </li>
                         <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <b>Statut</b> <span class="badge text-bg-{{ $user->isActive() ? 'success' : 'danger' }}">{{ $user->isActive() ? 'Actif' : 'Inactif' }}</span>
+                            <b>{{ __('Statut') }}</b> <span class="badge text-bg-{{ $user->isActive() ? 'success' : 'danger' }}">{{ $user->isActive() ? __('Actif') : __('Inactif') }}</span>
                         </li>
                     </ul>
                 </div>
@@ -56,9 +57,11 @@
             <div class="card">
                 <div class="card-header p-2">
                     <ul class="nav nav-pills" id="profile-tabs">
-                        <li class="nav-item"><a class="nav-link active" href="#settings" data-bs-toggle="tab">Informations</a></li>
-                        <li class="nav-item"><a class="nav-link" href="#password" data-bs-toggle="tab">Mot de passe</a></li>
-                        <li class="nav-item"><a class="nav-link text-danger" href="#danger" data-bs-toggle="tab">Zone dangereuse</a></li>
+                        <li class="nav-item"><a class="nav-link active" href="#settings" data-bs-toggle="tab">{{ __('Informations') }}</a></li>
+                        <li class="nav-item"><a class="nav-link" href="#password" data-bs-toggle="tab">{{ __('Mot de passe') }}</a></li>
+                        @unless ($user->isCommercialUser())
+                            <li class="nav-item"><a class="nav-link text-danger" href="#danger" data-bs-toggle="tab">{{ __('Zone dangereuse') }}</a></li>
+                        @endunless
                     </ul>
                 </div>
                 <div class="card-body">
@@ -73,20 +76,21 @@
                             @include('profile.partials.update-password-form')
                         </div>
                         
-                        <!-- Tab Zone dangereuse -->
-                        <div class="tab-pane" id="danger">
-                            @include('profile.partials.delete-user-form')
-                            
-                            @if (\Illuminate\Support\Facades\Route::has('profile.download'))
-                                <hr class="my-4">
-                                <h5 class="text-danger fw-bold"><i class="bi bi-download me-2"></i> Exporter mes données</h5>
-                                <p class="text-muted small mb-3">Téléchargez une copie de vos données personnelles (RGPD).</p>
-                                <form method="POST" action="{{ route('profile.download') }}">
-                                    @csrf
-                                    <button type="submit" class="btn btn-secondary">Télécharger (JSON)</button>
-                                </form>
-                            @endif
-                        </div>
+                        @unless ($user->isCommercialUser())
+                            <div class="tab-pane" id="danger">
+                                @include('profile.partials.delete-user-form')
+
+                                @if (\Illuminate\Support\Facades\Route::has('profile.download'))
+                                    <hr class="my-4">
+                                    <h5 class="text-danger fw-bold"><i class="bi bi-download me-2"></i> {{ __('Exporter mes données') }}</h5>
+                                    <p class="text-muted small mb-3">{{ __('Téléchargez une copie de vos données personnelles (RGPD).') }}</p>
+                                    <form method="POST" action="{{ route('profile.download') }}">
+                                        @csrf
+                                        <button type="submit" class="btn btn-secondary">{{ __('Télécharger (JSON)') }}</button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endunless
                     </div>
                 </div>
             </div>

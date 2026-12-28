@@ -10,8 +10,16 @@ use App\Http\Requests\UpdateClientLifecycleRequest;
 use App\Http\Requests\UpdateClientRequest;
 use App\Models\User;
 use App\Services\ClientService;
+use App\Services\ProfileService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Maatwebsite\Excel\Validators\ValidationException as SpreadsheetValidationException;
 
 class ClientController extends Controller
 {
@@ -29,8 +37,12 @@ class ClientController extends Controller
         );
 
         $clients->withQueryString();
+        $listContext = array_filter($validated, 'is_string');
+        if ($clients->currentPage() > 1) {
+            $listContext['page'] = $clients->currentPage();
+        }
 
-        return view('admin.clients.index', compact('clients'));
+        return view('admin.clients.index', compact('clients', 'listContext'));
     }
 
     public function create(): View
@@ -46,16 +58,16 @@ class ClientController extends Controller
 
         $validated = $request->validated();
 
-        $this->clientService->create(
+        $client = $this->clientService->create(
             name: $validated['name'],
-            email: $validated['email'],
+            email: $validated['email'] ?? null,
             phone: $validated['phone'],
             address: $validated['address'] ?? null,
             city: $validated['city'] ?? null,
         );
 
         return redirect()->route('admin.clients.index')
-            ->with('success', __('Client créé. Invitation envoyée par email.'));
+            ->with('success', $client->usesPhoneAccess() ? __('commercial.phone_created') : __('Client créé. Invitation envoyée par email.'));
     }
 
     public function show(User $client): View
@@ -67,21 +79,26 @@ class ClientController extends Controller
         return view('admin.clients.show', compact('client'));
     }
 
-    public function edit(User $client): View
+    public function edit(Request $request, User $client): View
     {
         $this->authorize('updateClient', $client);
 
-        return view('admin.clients.edit', compact('client'));
+        $listContext = array_filter(Arr::only($request->query(), ['search', 'status', 'sort', 'page']), 'is_string');
+        $cancelUrl = $request->query('from') === 'record'
+            ? route('admin.clients.show', $client)
+            : route('admin.clients.index', $listContext);
+
+        return view('admin.clients.edit', compact('client', 'cancelUrl'));
     }
 
-    public function update(UpdateClientRequest $request, User $client): RedirectResponse
+    public function update(UpdateClientRequest $request, User $client): RedirectResponse|Response
     {
         $this->authorize('updateClient', $client);
 
         $this->clientService->update($client, $request->validated(), (int) $request->user()->id);
 
-        return redirect()->route('admin.clients.index')
-            ->with('success', __('Informations du client mises à jour.'));
+        return $this->respondToAdminEdit($request, redirect()->route('admin.clients.index')
+            ->with('success', __('Informations du client mises à jour.')));
     }
 
     public function updateLifecycle(UpdateClientLifecycleRequest $request, User $client): RedirectResponse
@@ -103,29 +120,44 @@ class ClientController extends Controller
         return back()->with('success', $message);
     }
 
-    public function destroy(User $client): RedirectResponse
+    public function destroy(Request $request, User $client, ProfileService $profiles): RedirectResponse
     {
         $this->authorize('deleteClient', $client);
 
-        $this->clientService->archive($client);
+        $profiles->delete($client);
 
-        return redirect()->route('admin.clients.index')
-            ->with('success', __('Client supprimé et ses véhicules archivés.'));
+        $redirect = $this->redirectFromAdminList($request, 'admin.clients.index', ['search', 'status', 'sort'])
+            ?? redirect()->route('admin.clients.index');
+
+        return $redirect->with('success', __('Client et véhicules associés supprimés.'));
     }
 
     public function import(ImportClientsRequest $request): RedirectResponse
     {
-        $this->authorize('createClient', User::class);
+        $redirect = redirect()->route('admin.clients.index');
 
         try {
-            $this->clientService->import($request->file('file'));
+            $failedInvitations = $this->clientService->import($request->file('file'));
+        } catch (SpreadsheetValidationException $exception) {
+            $failure = $exception->failures()[0];
 
-            return redirect()->route('admin.clients.index')
-                ->with('success', __('Importation des clients réussie.'));
-        } catch (\Exception $e) {
-            return redirect()->route('admin.clients.index')
-                ->with('error', __('Une erreur est survenue lors de l\'importation : :message', ['message' => $e->getMessage()]));
+            return $redirect->with('error', __('client_import.line_error', [
+                'line' => $failure->row(),
+                'message' => implode(' ', $failure->errors()),
+            ]));
+        } catch (ValidationException $exception) {
+            return $redirect->with('error', $exception->errors()['file'][0]);
+        } catch (UniqueConstraintViolationException) {
+            return $redirect->with('error', __('client_import.existing_account'));
+        } catch (\Exception $exception) {
+            Log::warning('Échec de l’import administrateur des clients.', ['exception' => $exception::class]);
+
+            return $redirect->with('error', __('client_import.cannot_read'));
         }
+
+        return $failedInvitations > 0
+            ? $redirect->with('warning', trans_choice('client_import.invitation_failed', $failedInvitations))
+            : $redirect->with('success', __('Importation des clients réussie.'));
     }
 
     public function downloadTemplate(): \Symfony\Component\HttpFoundation\BinaryFileResponse|\Illuminate\Http\Response

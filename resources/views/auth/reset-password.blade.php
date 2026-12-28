@@ -20,7 +20,7 @@
                     </span>
                     <input id="email" type="email" name="email"
                            value="{{ old('email', $request->email) }}"
-                           required autofocus autocomplete="username"
+                           required autocomplete="username"
                            class="form-control @error('email') is-invalid @enderror"
                            readonly>
                 </div>
@@ -38,11 +38,13 @@
                             <i class="bi bi-lock"></i>
                         </span>
                         <input id="password" type="password" name="password"
-                               required autocomplete="new-password"
+                               required autofocus autocomplete="new-password"
                                class="form-control @error('password') is-invalid @enderror"
+                               aria-describedby="{{ $errors->has('password') ? 'reset-password-error reset-password-help' : 'reset-password-help' }}"
+                               @error('password') aria-invalid="true" @enderror
                                placeholder="••••••••">
                     </div>
-                    <x-input-error class="mt-2" :messages="$errors->get('password')" />
+                    <x-input-error id="reset-password-error" class="mt-2" :messages="$errors->get('password')" />
                 </div>
 
                 {{-- Confirmer --}}
@@ -62,11 +64,12 @@
                     <x-input-error class="mt-2" :messages="$errors->get('password_confirmation')" />
                 </div>
             </div>
+            <p id="reset-password-help" class="form-text mt-0 mb-0">{{ __('validation.password.guidance') }}</p>
         </div>
 
         <div class="libertas-auth-form-actions mt-4">
             <button type="submit" class="btn btn-primary w-100 libertas-auth-submit">
-                {{ __('Réinitialiser le mot de passe') }}
+                {{ __('client_dashboard.save_password') }}
             </button>
         </div>
     </form>

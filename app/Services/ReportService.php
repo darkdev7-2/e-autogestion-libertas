@@ -11,7 +11,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Models\Vehicle;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Eloquent\Builder;
 
 class ReportService
 {
@@ -21,54 +21,59 @@ class ReportService
     public function adminOverview(string $period = '30d'): array
     {
         $days = $this->resolvePeriodDays($period);
-        $start = now()->subDays($days - 1)->startOfDay();
-        $end = now()->endOfDay();
-        $deadlineEnd = now()->addDays($days)->endOfDay();
+        $today = CarbonImmutable::today(config('libertas.timezone_display'));
+        $start = $today->subDays($days - 1);
+        $tomorrow = $today->addDay();
+        $deadlineEnd = $today->addDays($days);
+        $approvedPayments = Payment::query()->where('status', 'approved')->where('currency', 'XOF')
+            ->where(fn (Builder $query) => $query->where('gateway_environment', 'live')->orWhereNull('gateway_environment'));
+        $failedNotifications = NotificationLog::query()->deliveryStatusIs('failed');
 
         return [
             'period' => $period,
             'period_days' => $days,
             'start' => $start,
-            'end' => $end,
+            'end' => $today,
+            'deadline_end' => $deadlineEnd,
             'kpis' => [
                 'vehicles' => Vehicle::query()->count(),
                 'clients' => User::query()->where('role', 'client')->count(),
                 'documents' => Document::query()->count(),
                 'pending_reminders' => Reminder::query()->whereIn('status', ['pending', 'queued'])->count(),
-                'approved_payments_count' => Payment::query()->where('status', 'approved')->count(),
-                'approved_payments_amount' => (float) Payment::query()->where('status', 'approved')->sum('amount'),
+                'approved_payments_count' => (clone $approvedPayments)->count(),
+                'approved_payments_amount' => (float) $approvedPayments->sum('amount'),
                 'open_tickets' => Ticket::query()->where('status', '!=', 'closed')->count(),
-                'failed_notifications' => NotificationLog::query()->where('data->status', 'failed')->count(),
+                'failed_notifications' => (clone $failedNotifications)->count(),
             ],
             'activity' => [
                 'new_clients' => User::query()
                     ->where('role', 'client')
-                    ->whereBetween('created_at', [$start, $end])
+                    ->where('created_at', '>=', $start->utc())->where('created_at', '<', $tomorrow->utc())
                     ->count(),
                 'new_documents' => Document::query()
-                    ->whereBetween('created_at', [$start, $end])
+                    ->where('created_at', '>=', $start->utc())->where('created_at', '<', $tomorrow->utc())
                     ->count(),
                 'payments_started' => Payment::query()
-                    ->whereBetween('created_at', [$start, $end])
+                    ->where('created_at', '>=', $start->utc())->where('created_at', '<', $tomorrow->utc())
                     ->count(),
                 'notifications_sent' => NotificationLog::query()
                     ->where('data->status', 'sent')
-                    ->whereBetween('created_at', [$start, $end])
+                    ->where('created_at', '>=', $start->utc())->where('created_at', '<', $tomorrow->utc())
                     ->count(),
             ],
             'upcoming_deadlines' => Echeance::query()
                 ->with(['client:id,name,email', 'vehicle:id,immatriculation', 'document:id,title,type'])
-                ->where('statut', 'actif')
-                ->whereBetween('date_echeance', [now()->startOfDay(), $deadlineEnd])
-                ->orderBy('date_echeance')
-                ->limit(10)
+                ->active()
+                ->where('date_echeance', '>=', $today->toDateString())
+                ->where('date_echeance', '<', $deadlineEnd->addDay()->toDateString())
+                ->orderBy('date_echeance')->orderBy('id')
+                ->limit(config('libertas.admin_list_per_page'))
                 ->get(),
-            'payment_statuses' => $this->countByStatus(Payment::query()->pluck('status')),
-            'ticket_statuses' => $this->countByStatus(Ticket::query()->pluck('status')),
-            'recent_failed_notifications' => NotificationLog::query()
+            'payment_statuses' => $this->countByStatus(Payment::query()),
+            'ticket_statuses' => $this->countByStatus(Ticket::query()),
+            'recent_failed_notifications' => $failedNotifications
                 ->with('user:id,name,email')
-                ->where('data->status', 'failed')
-                ->latest()
+                ->latest()->orderByDesc('id')
                 ->limit(5)
                 ->get(),
         ];
@@ -84,15 +89,13 @@ class ReportService
     }
 
     /**
-     * @param  Collection<int, string|null>  $statuses
      * @return array<string, int>
      */
-    private function countByStatus(Collection $statuses): array
+    private function countByStatus(Builder $query): array
     {
-        return $statuses
-            ->map(fn (?string $status): string => $status ?: 'unknown')
-            ->countBy()
-            ->sortKeys()
+        return $query->selectRaw('status, COUNT(*) AS total')
+            ->groupBy('status')->orderBy('status')->pluck('total', 'status')
+            ->map(fn ($total): int => (int) $total)
             ->all();
     }
 }

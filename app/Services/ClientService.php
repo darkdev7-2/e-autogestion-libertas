@@ -8,6 +8,7 @@ use App\Models\Reminder;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -17,17 +18,21 @@ use Maatwebsite\Excel\Facades\Excel;
 use App\Imports\ClientsImport;
 use App\Exports\ClientsTemplateExport;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ClientService
 {
-    public function __construct(private readonly DocumentService $documentService) {}
+    public function __construct(
+        private readonly DocumentService $documentService,
+        private readonly CommercialAttributionService $commercialAttributions,
+    ) {}
 
     public function paginateForAdminIndex(
         ?string $search,
         ?string $status,
         string $sortField,
-        int $perPage = 15
+        ?int $perPage = null
     ): LengthAwarePaginator {
         return User::query()
             ->where('role', 'client')
@@ -38,29 +43,29 @@ class ClientService
                         ->where('name', 'like', '%' . $search . '%')
                         ->orWhere('email', 'like', '%' . $search . '%')
                         ->orWhere('phone', 'like', '%' . $search . '%');
+                    if (preg_match('/^\+?[0-9 .()\-]{8,32}$/D', $search)) {
+                        $searchQuery->orWhereIn('phone', \App\Support\ClientPhone::variants($search));
+                    }
                 });
             })
             ->when($status !== null && $status !== '', function (Builder $query) use ($status): void {
                 $query->where('status', $status);
             })
             ->orderBy($sortField, 'desc')
-            ->paginate($perPage);
+            ->orderByDesc('id')
+            ->paginate($perPage ?? config('libertas.admin_list_per_page'));
     }
 
     public function loadForAdminShow(User $client): User
     {
-        return $client
-            ->load([
-                'client',
-                'notificationPreference',
-                'vehicles' => fn ($query) => $query->latest(),
-                'documents' => fn ($query) => $query->with('vehicle')->latest(),
-                'tickets' => fn ($query) => $query->withCount('messages')->latest(),
-                'payments' => fn ($query) => $query
-                    ->with(['reminder.vehicle', 'reminder.document'])
-                    ->latest(),
-            ])
-            ->loadCount(['vehicles', 'documents', 'tickets', 'payments']);
+        return $client->load([
+            'client',
+            'vehicles' => fn ($query) => $query->latest(),
+            'documents' => fn ($query) => $query->with('vehicle')->latest(),
+            'serviceRequests' => fn ($query) => $query->with('vehicle')->latest(),
+            'tickets' => fn ($query) => $query->withCount('messages')->latest(),
+            'payments' => fn ($query) => $query->latest(),
+        ]);
     }
 
     /**
@@ -68,38 +73,73 @@ class ClientService
      */
     public function create(
         string $name,
-        string $email,
+        ?string $email,
         string $phone,
         ?string $address,
         ?string $city
     ): User {
         return DB::transaction(function () use ($name, $email, $phone, $address, $city) {
-            $user = User::create([
-                'name'     => $name,
-                'email'    => $email,
-                'phone'    => $phone,
-                'role'     => 'client',
-                'status'   => 'active',
-                'password' => Hash::make(Str::random(16)),
-            ]);
-
-            $user->syncAppRole('client');
-
-            $user->client()->create([
-                'adresse' => $address,
-                'ville'   => $city,
-            ]);
-
-            try {
-                // Flux invitation : le client définit lui-même son mot de passe via le lien
-                $token = Password::createToken($user);
-                $user->sendPasswordResetNotification($token);
-            } catch (\Exception $e) {
-                Log::error("[Import] Échec de l'envoi de l'invitation pour {$email}. Erreur : " . $e->getMessage());
+            $client = $this->createAccount($name, $email, $phone, $address, $city);
+            if ($client->email !== null) {
+                $this->trySendInvitation($client);
             }
 
-            return $user;
+            return $client;
         });
+    }
+
+    /**
+     * @param array{name: string, email: ?string, phone: string, address?: string|null, city?: string|null} $details
+     */
+    public function createByCommercial(User $commercial, array $details): User
+    {
+        try {
+            return DB::transaction(function () use ($commercial, $details): User {
+                $client = $this->createAccount(
+                    $details['name'], $details['email'], $details['phone'], $details['address'] ?? null, $details['city'] ?? null,
+                );
+                $this->commercialAttributions->attributeDirectRegistration($client, $commercial);
+
+                return $client;
+            }, 3);
+        } catch (UniqueConstraintViolationException $exception) {
+            if ($details['email'] !== null && User::withTrashed()->whereRaw('LOWER(email) = ?', [$details['email']])->exists()) {
+                throw ValidationException::withMessages(['email' => __('commercial.duplicate_email')]);
+            }
+
+            if (\App\Support\ClientPhone::clients($details['phone'])->withTrashed()->exists()) {
+                throw ValidationException::withMessages(['phone' => __('commercial.duplicate_phone')]);
+            }
+            throw $exception;
+        }
+    }
+
+    private function createAccount(string $name, ?string $email, string $phone, ?string $address, ?string $city): User
+    {
+        $client = User::create([
+            'name' => $name,
+            'email' => $email,
+            'phone' => $phone,
+            'role' => 'client',
+            'status' => 'active',
+            'password' => Hash::make(Str::random(16)),
+        ]);
+        $client->client()->create(['adresse' => $address, 'ville' => $city]);
+
+        return $client;
+    }
+
+    public function trySendInvitation(User $client): bool
+    {
+        try {
+            $this->sendInvitation($client);
+
+            return true;
+        } catch (\Exception $exception) {
+            Log::warning('Impossible d’envoyer l’invitation du client.', ['client_id' => $client->id, 'exception' => $exception::class]);
+
+            return false;
+        }
     }
 
     /**
@@ -119,13 +159,9 @@ class ClientService
                 'phone'  => $data['phone'],
             ]);
 
-            if ($emailChanged) {
-                $client->email_verified_at = null;
-            }
-
             $client->save();
 
-            if ($emailChanged) {
+            if ($emailChanged && $client->email !== null) {
                 $client->sendEmailVerificationNotification();
             }
 
@@ -147,6 +183,9 @@ class ClientService
     public function applyLifecycleAction(User $client, string $action, int $adminId): User
     {
         return DB::transaction(function () use ($client, $action, $adminId): User {
+            if ($client->usesPhoneAccess() && ! in_array($action, ['suspend', 'reactivate'], true)) {
+                throw ValidationException::withMessages(['action' => __('commercial.phone_created')]);
+            }
             return match ($action) {
                 'verify' => $this->markClientVerified($client, $adminId),
                 'resend_verification' => $this->resendVerificationLink($client, $adminId),
@@ -159,22 +198,30 @@ class ClientService
     }
 
     /**
-     * Archive le client (soft delete) et archive tous ses véhicules.
-     */
-    public function archive(User $client): void
-    {
-        DB::transaction(function () use ($client) {
-            $client->vehicles()->update(['statut' => 'archive']);
-            $client->delete();
-        });
-    }
-
-    /**
      * Importe des clients à partir d'un fichier Excel/CSV.
      */
-    public function import(UploadedFile $file): void
+    public function import(UploadedFile $file): int
     {
-        Excel::import(new ClientsImport($this), $file);
+        $import = new ClientsImport;
+        Excel::import($import, $file);
+
+        if ($import->clients === []) {
+            throw ValidationException::withMessages(['file' => __('client_import.empty')]);
+        }
+
+        $clients = DB::transaction(fn () => array_map(
+            fn (array $details) => $this->createAccount(...$details),
+            $import->clients,
+        ));
+
+        $failedInvitations = 0;
+        foreach ($clients as $client) {
+            if ($client->email !== null && ! $this->trySendInvitation($client)) {
+                $failedInvitations++;
+            }
+        }
+
+        return $failedInvitations;
     }
 
     /**
@@ -209,12 +256,16 @@ class ClientService
 
     private function resendInvitationLink(User $client, int $adminId): User
     {
-        $token = Password::createToken($client);
-        $client->sendPasswordResetNotification($token);
+        $this->sendInvitation($client);
 
         Log::info("[Audit] ADMIN#{$adminId} a renvoyé l'invitation d'activation au CLIENT#{$client->id}.");
 
         return $client->refresh();
+    }
+
+    private function sendInvitation(User $client): void
+    {
+        $client->sendPasswordResetNotification(Password::createToken($client));
     }
 
     private function setClientStatus(User $client, string $status, int $adminId): User

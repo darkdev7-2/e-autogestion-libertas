@@ -34,7 +34,7 @@ return [
     'meta_whatsapp' => [
         'token' => env('META_WHATSAPP_TOKEN'),
         'phone_id' => env('META_WHATSAPP_PHONE_ID'),
-        'api_version' => env('META_WHATSAPP_API_VERSION', 'v19.0'),
+        'api_version' => env('META_WHATSAPP_API_VERSION', 'v23.0'),
         'verify_token' => env('META_WHATSAPP_VERIFY_TOKEN'),
     ],
 

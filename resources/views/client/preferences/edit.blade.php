@@ -95,7 +95,7 @@
                 </span>
                 <div class="info-box-content">
                     <span class="info-box-text">{{ __('Canal préféré') }}</span>
-                    <span class="info-box-number fs-6">{{ strtoupper($preferences->preferred_channel ?? 'email') }}</span>
+                    <span class="info-box-number fs-6">{{ $enabledChannels ? strtoupper($preferences->preferred_channel ?? 'email') : '—' }}</span>
                 </div>
             </div>
         </div>
@@ -135,18 +135,22 @@
                                     </div>
                                 </div>
 
-                                <ul class="list-group autosur-list-stat mb-0">
+                                <ul class="list-group autosur-list-stat client-preference-channels mb-0">
                                     <li class="list-group-item d-flex justify-content-between align-items-center">
                                         <div class="d-flex align-items-center gap-3">
                                             <i class="bi bi-envelope-fill fs-4 text-primary"></i>
                                             <div>
                                                 <h6 class="mb-0 fw-bold">Email</h6>
-                                                <small class="text-muted">{{ auth()->user()->email }}</small>
+                                                @if (auth()->user()->usesPhoneAccess())
+                                                    <a href="{{ route('profile.edit') }}" class="small">{{ __('client_phone.add_email') }}</a>
+                                                @else
+                                                    <small class="text-muted">{{ auth()->user()->email }}</small>
+                                                @endif
                                             </div>
                                         </div>
                                         <div class="form-check form-switch">
                                             <input type="hidden" name="email_enabled" value="0">
-                                            <input class="form-check-input" type="checkbox" role="switch" name="email_enabled" value="1" @checked(old('email_enabled', $preferences->email_enabled))>
+                                            <input class="form-check-input" type="checkbox" role="switch" name="email_enabled" value="1" aria-label="{{ __('Email') }}" @disabled(auth()->user()->usesPhoneAccess()) @checked(old('email_enabled', $preferences->email_enabled))>
                                         </div>
                                     </li>
                                     <li class="list-group-item d-flex justify-content-between align-items-center">
@@ -164,7 +168,7 @@
                                         </div>
                                         <div class="form-check form-switch">
                                             <input type="hidden" name="sms_enabled" value="0">
-                                            <input class="form-check-input" type="checkbox" role="switch" name="sms_enabled" value="1" @checked(old('sms_enabled', $preferences->sms_enabled)) @disabled(!$canUseSms)>
+                                            <input class="form-check-input" type="checkbox" role="switch" name="sms_enabled" value="1" aria-label="{{ __('SMS') }}" @checked(old('sms_enabled', $preferences->sms_enabled)) @disabled(!$canUseSms)>
                                         </div>
                                     </li>
                                     @error('sms_enabled')
@@ -187,7 +191,7 @@
                                         </div>
                                         <div class="form-check form-switch">
                                             <input type="hidden" name="whatsapp_enabled" value="0">
-                                            <input class="form-check-input" type="checkbox" role="switch" name="whatsapp_enabled" value="1" @checked(old('whatsapp_enabled', $preferences->whatsapp_enabled)) @disabled(!$canUseWhatsapp)>
+                                            <input class="form-check-input" type="checkbox" role="switch" name="whatsapp_enabled" value="1" aria-label="{{ __('WhatsApp') }}" @checked(old('whatsapp_enabled', $preferences->whatsapp_enabled)) @disabled(!$canUseWhatsapp)>
                                         </div>
                                     </li>
                                     @error('whatsapp_enabled')

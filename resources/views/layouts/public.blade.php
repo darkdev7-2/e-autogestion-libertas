@@ -4,8 +4,16 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="@yield('meta_description', __('Autosûr — Plateforme de gestion de documents automobiles au Bénin.'))">
-    <title>@yield('title', 'Autosûr') — {{ __('Gestion Automobile') }}</title>
+    @php
+        $seo = app(\App\Services\PublicSeoSettings::class)->forRoute(request()->route()?->getName(), app()->getLocale());
+    @endphp
+    @if ($seo)
+        <meta name="description" content="{{ $seo['description'] }}">
+        <title>{{ $seo['title'] }}</title>
+    @else
+        <meta name="description" content="@yield('meta_description', __('Autosûr — Plateforme de gestion de documents automobiles au Bénin.'))">
+        <title>@yield('title', 'AutoSûr')</title>
+    @endif
     <x-brand.favicons />
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -38,46 +46,6 @@
             color: var(--autosur-ink-soft);
             font-family: 'Source Sans 3', system-ui, sans-serif;
         }
-        /* Surcharges de brand */
-        .ud-header {
-            position: sticky;
-            top: 0;
-            left: auto;
-            z-index: 99;
-            background: rgba(255, 255, 255, 0.96);
-            border-bottom: 1px solid rgba(220, 228, 243, 0.88);
-            -webkit-backdrop-filter: none;
-            backdrop-filter: none;
-            transition: background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-        }
-        /* Fix hamburger invisible sur fond blanc */
-        @media (max-width: 991px) {
-          .navbar-toggler .toggler-icon {
-            background-color: var(--autosur-ink-soft); /* gris foncé, visible sur fond blanc */
-          }
-        }
-        .ud-header.sticky {
-            position: sticky;
-            top: 0;
-            background: rgba(255, 255, 255, 0.98);
-            box-shadow: 0 8px 28px rgba(17, 24, 39, .08);
-            -webkit-backdrop-filter: none;
-            backdrop-filter: none;
-        }
-        .navbar-brand img, .navbar-brand svg { height: 44px; width: auto; }
-        .ud-header .navbar-nav .nav-item a { color: var(--autosur-ink-soft); font-weight: 500; }
-        .ud-header.sticky .navbar-nav .nav-item a { color: var(--autosur-ink-soft); }
-        .ud-header .navbar-nav .nav-item a:hover,
-        .ud-header .navbar-nav .nav-item a.active { color: var(--autosur-blue); }
-        .ud-header .btn-login { color: var(--autosur-ink-soft); font-weight: 600; background: transparent; border: none; }
-        .ud-header .btn-login:hover { color: var(--autosur-coral); }
-        .topbar {
-            background: linear-gradient(90deg, var(--autosur-ink) 0%, var(--autosur-ink-soft) 100%);
-            color: rgba(255,255,255,.7);
-            font-size: 0.8rem;
-        }
-        .topbar a { color: rgba(255,255,255,.7); text-decoration: none; }
-        .topbar a:hover { color: var(--autosur-coral); }
         /* Classes manquantes dans Play Bootstrap */
         .ud-banner-buttons { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 2rem; }
         .ud-banner-buttons li { display: inline-block; }
@@ -125,30 +93,6 @@
         }
         .ud-page-banner .public-anchor-link {
             background: rgba(255, 255, 255, 0.88);
-        }
-        .ud-footer {
-            background:
-                radial-gradient(circle at bottom left, rgba(242, 109, 74, 0.14), transparent 24%),
-                linear-gradient(180deg, var(--autosur-ink) 0%, var(--autosur-ink-soft) 100%);
-        }
-        .ud-widget-desc,
-        .ud-widget-links li,
-        .ud-widget-links li a,
-        .ud-footer-bottom,
-        .ud-footer-bottom a {
-            color: rgba(255, 255, 255, 0.72);
-        }
-        .ud-widget-title {
-            color: #fff;
-        }
-        .ud-widget-links li a:hover,
-        .ud-footer-bottom a:hover,
-        .ud-widget-socials a:hover {
-            color: var(--autosur-coral);
-        }
-        .ud-widget-socials a {
-            border-color: rgba(255, 255, 255, 0.18);
-            color: rgba(255, 255, 255, 0.82);
         }
         .public-kicker {
             display: inline-flex;
@@ -357,137 +301,6 @@
             color: var(--autosur-ink);
             font-size: 1rem;
         }
-        .public-step-flow {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 2.25rem;
-            align-items: start;
-        }
-        .public-step-item {
-            position: relative;
-            padding-top: 1.1rem;
-            border-top: 1px solid rgba(220, 228, 243, 0.9);
-        }
-        .public-step-index {
-            display: inline-block;
-            margin-bottom: .85rem;
-            font-size: .74rem;
-            font-weight: 800;
-            letter-spacing: .08em;
-            text-transform: uppercase;
-            color: var(--autosur-blue);
-        }
-        .public-step-item h3 {
-            font-size: 1.15rem;
-            line-height: 1.25;
-            margin-bottom: .55rem;
-            color: var(--autosur-ink);
-        }
-        .public-step-item p {
-            margin: 0;
-            color: var(--autosur-muted);
-        }
-        .public-pathways-shell {
-            padding-top: 1rem;
-        }
-        .public-pathways-stage {
-            display: grid;
-            gap: 0;
-            border-top: 1px solid rgba(220, 228, 243, 0.88);
-        }
-        .public-pathway {
-            display: grid;
-            grid-template-columns: 68px minmax(0, 1fr) auto;
-            gap: 1.4rem 2rem;
-            align-items: end;
-            padding: 2rem 0;
-            border-bottom: 1px solid rgba(220, 228, 243, 0.9);
-            text-decoration: none;
-        }
-        .public-pathway--primary {
-            grid-template-columns: 68px minmax(0, 1fr);
-            align-items: start;
-        }
-        .public-pathway:last-child {
-            padding-bottom: 0;
-            border-bottom: 0;
-        }
-        .public-pathway-rank {
-            color: rgba(47, 85, 212, 0.42);
-            font-size: clamp(2rem, 3vw, 2.7rem);
-            font-weight: 800;
-            line-height: 1;
-            letter-spacing: -0.05em;
-        }
-        .public-pathway-label {
-            display: block;
-            margin-bottom: .85rem;
-            color: var(--autosur-blue);
-            font-size: .74rem;
-            font-weight: 800;
-            letter-spacing: .08em;
-            text-transform: uppercase;
-        }
-        .public-pathway-copy h3 {
-            max-width: none;
-            margin-bottom: .95rem;
-            color: var(--autosur-ink);
-            font-size: clamp(1.45rem, 1.95vw, 1.95rem);
-            line-height: 1.08;
-            letter-spacing: -0.05em;
-            white-space: nowrap;
-        }
-        .public-pathway-copy p {
-            margin-bottom: 0;
-            color: var(--autosur-muted);
-            max-width: 34rem;
-            font-size: 1.05rem;
-            line-height: 1.7rem;
-        }
-        .public-pathway-side {
-            display: grid;
-            justify-items: start;
-            gap: 1rem;
-        }
-        .public-pathway--primary .public-pathway-side {
-            grid-column: 2;
-            margin-top: 1.4rem;
-        }
-        .public-pathway-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 1rem;
-        }
-        .public-pathway-benefits {
-            color: var(--autosur-ink-soft);
-            font-size: .95rem;
-            font-weight: 600;
-            letter-spacing: -0.01em;
-        }
-        .public-pathway-benefits span {
-            color: rgba(47, 85, 212, 0.4);
-            margin: 0 .35rem;
-        }
-        .public-pathway--secondary {
-            align-items: center;
-        }
-        .public-pathway--secondary .public-pathway-copy p {
-            max-width: 32rem;
-        }
-        .public-pathway-arrow {
-            display: inline-flex;
-            margin-top: .9rem;
-            color: var(--autosur-blue);
-            font-size: 1.5rem;
-            font-weight: 500;
-            transform: translateX(0);
-            transition: transform 0.2s ease, color 0.2s ease;
-        }
-        .public-pathway--secondary:hover .public-pathway-arrow,
-        .public-pathway--secondary:focus-visible .public-pathway-arrow {
-            transform: translateX(4px);
-            color: var(--autosur-blue-deep);
-        }
         .public-editorial-note {
             padding-left: 1.1rem;
             border-left: 3px solid rgba(47, 85, 212, 0.18);
@@ -521,262 +334,12 @@
             background: #fff;
             box-shadow: 0 18px 40px rgba(17, 24, 39, 0.05);
         }
-        .public-hero-stage {
-            position: relative;
-            padding: 1.25rem 0 4.5rem 1.5rem;
-        }
-        .public-hero-shot {
-            position: relative;
-            border-radius: 1.6rem;
-            overflow: hidden;
-            border: 1px solid rgba(220, 228, 243, 0.92);
-            box-shadow: 0 24px 54px rgba(17, 24, 39, 0.12);
-            background: linear-gradient(180deg, #ffffff 0%, #f8faff 100%);
-        }
-        .public-hero-shot--main {
-            margin-left: 2.5rem;
-        }
-        .public-hero-shot--detail {
-            position: absolute;
-            left: 0;
-            bottom: 0;
-            width: 52%;
-            background: #fff;
-            box-shadow: 0 22px 48px rgba(17, 24, 39, 0.14);
-        }
-        .public-hero-shot-bar {
-            display: flex;
-            justify-content: space-between;
-            gap: 1rem;
-            align-items: center;
-            padding: .95rem 1.15rem;
-            background: rgba(17, 24, 39, 0.97);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        }
-        .public-hero-shot-title {
-            color: #fff;
-            font-size: .92rem;
-            font-weight: 700;
-        }
-        .public-hero-shot-status {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: .42rem .72rem;
-            border-radius: 999px;
-            background: rgba(242, 109, 74, 0.18);
-            color: #fff;
-            font-size: .74rem;
-            font-weight: 800;
-            letter-spacing: .04em;
-            text-transform: uppercase;
-        }
-        .public-hero-shot-body {
-            padding: 1.2rem;
-        }
-        .public-hero-statline {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: .8rem;
-            margin-bottom: 1rem;
-        }
-        .public-hero-stat {
-            padding: .95rem 1rem;
-            border-radius: 1rem;
-            background: #fff;
-            border: 1px solid rgba(220, 228, 243, 0.96);
-        }
-        .public-hero-stat span {
-            display: block;
-            color: var(--autosur-muted);
-            font-size: .74rem;
-            font-weight: 700;
-            letter-spacing: .05em;
-            text-transform: uppercase;
-        }
-        .public-hero-stat strong {
-            display: block;
-            margin-top: .45rem;
-            color: var(--autosur-ink);
-            font-size: 1.65rem;
-            line-height: 1;
-        }
-        .public-hero-shot-section {
-            padding: 1rem;
-            border-radius: 1.2rem;
-            background: rgba(255, 255, 255, 0.84);
-            border: 1px solid rgba(220, 228, 243, 0.92);
-        }
-        .public-hero-shot-head {
-            display: flex;
-            justify-content: space-between;
-            gap: 1rem;
-            align-items: center;
-            margin-bottom: .85rem;
-        }
-        .public-hero-shot-head em {
-            font-style: normal;
-            color: var(--autosur-blue);
-            font-size: .8rem;
-            font-weight: 700;
-        }
-        .public-hero-section-label {
-            display: inline-block;
-            color: var(--autosur-blue);
-            font-size: .72rem;
-            font-weight: 800;
-            letter-spacing: .08em;
-            text-transform: uppercase;
-        }
-        .public-hero-deadline-list {
-            display: grid;
-            gap: .7rem;
-        }
-        .public-hero-deadline {
-            display: flex;
-            justify-content: space-between;
-            gap: 1rem;
-            align-items: center;
-            padding: .9rem 1rem;
-            border-radius: 1rem;
-            background: #fff;
-            border: 1px solid rgba(220, 228, 243, 0.9);
-        }
-        .public-hero-deadline strong {
-            display: block;
-            color: var(--autosur-ink);
-            font-size: .95rem;
-            margin-bottom: .15rem;
-        }
-        .public-hero-deadline span {
-            color: var(--autosur-muted);
-            font-size: .82rem;
-        }
-        .public-hero-deadline em {
-            font-style: normal;
-            font-size: .78rem;
-            font-weight: 800;
-            letter-spacing: .04em;
-            text-transform: uppercase;
-        }
-        .public-hero-deadline--danger {
-            border-color: rgba(242, 109, 74, 0.22);
-        }
-        .public-hero-deadline--danger em {
-            color: var(--autosur-coral-deep);
-        }
-        .public-hero-deadline--warning {
-            border-color: rgba(245, 158, 11, 0.2);
-        }
-        .public-hero-deadline--warning em {
-            color: #b7791f;
-        }
-        .public-hero-document-card {
-            display: flex;
-            gap: .95rem;
-            align-items: center;
-            padding: 1rem;
-            border-radius: 1.1rem;
-            background: #fff;
-            border: 1px solid rgba(220, 228, 243, 0.92);
-        }
-        .public-hero-document-icon {
-            width: 2.75rem;
-            height: 2.75rem;
-            border-radius: .9rem;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            background: rgba(47, 85, 212, 0.1);
-            color: var(--autosur-blue);
-            font-size: 1.2rem;
-            flex-shrink: 0;
-        }
-        .public-hero-document-card strong {
-            display: block;
-            color: var(--autosur-ink);
-            font-size: .96rem;
-            margin-bottom: .2rem;
-        }
-        .public-hero-document-card span {
-            color: var(--autosur-muted);
-            font-size: .82rem;
-        }
-        .public-hero-document-meta {
-            display: grid;
-            gap: .65rem;
-            margin-top: .95rem;
-        }
-        .public-hero-document-meta span {
-            position: relative;
-            padding-left: .95rem;
-            color: var(--autosur-ink-soft);
-            font-size: .88rem;
-            font-weight: 600;
-        }
-        .public-hero-document-meta span::before {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: .45rem;
-            width: .38rem;
-            height: .38rem;
-            border-radius: 999px;
-            background: rgba(47, 85, 212, 0.42);
-        }
-        .public-hero-callout {
-            position: absolute;
-            right: 0;
-            top: 0;
-            max-width: 230px;
-            padding: 1rem 1.05rem;
-            border-radius: 1.1rem;
-            background: #fff;
-            border: 1px solid rgba(220, 228, 243, 0.94);
-            box-shadow: 0 16px 36px rgba(17, 24, 39, 0.12);
-        }
-        .public-hero-callout strong {
-            display: block;
-            color: var(--autosur-ink);
-            font-size: .92rem;
-            margin-bottom: .25rem;
-        }
-        .public-hero-callout span {
-            color: var(--autosur-muted);
-            font-size: .85rem;
-            display: block;
-        }
         .wow {
             visibility: visible !important;
         }
         @media (max-width: 991px) {
             .public-anchor-rail {
                 position: static;
-            }
-            .public-step-flow {
-                grid-template-columns: 1fr;
-            }
-            .public-hero-stage {
-                padding: .5rem 0 0;
-            }
-            .public-hero-shot--main {
-                margin-left: 0;
-            }
-            .public-hero-shot--detail {
-                position: static;
-                width: auto;
-                margin-top: 1rem;
-            }
-            .public-pathway {
-                grid-template-columns: 48px minmax(0, 1fr);
-                gap: 1rem 1.5rem;
-                align-items: start;
-            }
-            .public-pathway-side {
-                grid-column: 2;
-            }
-            .public-pathway-copy h3 {
-                white-space: normal;
             }
         }
         @media (max-width: 767px) {
@@ -796,44 +359,15 @@
             .public-form-shell {
                 padding: 1.5rem;
             }
-            .public-hero-statline {
-                grid-template-columns: 1fr;
-            }
-            .public-hero-callout {
-                position: static;
-                max-width: none;
-                margin-top: 1rem;
-            }
-            .public-hero-deadline {
-                align-items: start;
-                flex-direction: column;
-            }
-            .public-pathway {
-                padding-bottom: 1.5rem;
-            }
-            .public-pathway-copy h3,
-            .public-pathway--secondary .public-pathway-copy h3 {
-                max-width: none;
-                font-size: clamp(1.65rem, 9vw, 2.35rem);
-                white-space: normal;
-            }
-            .public-pathway-copy p {
-                font-size: 1rem;
-                line-height: 1.6rem;
-            }
-            .public-pathway-side {
-                gap: .85rem;
-            }
-            .public-pathway-benefits {
-                font-size: .9rem;
-            }
         }
     </style>
+
+    <link rel="stylesheet" href="{{ asset('assets/css/public-layout.css') }}">
 
     @stack('styles')
 </head>
 
-<body>
+<body id="page-top" tabindex="-1">
     @php
         $publicViewer = auth()->user();
         $publicPortalRoute = null;
@@ -841,7 +375,7 @@
 
         if ($publicViewer?->hasAppRole('client')) {
             $publicPortalRoute = route('client.dashboard');
-            $publicPortalLabel = __('Mon Espace');
+            $publicPortalLabel = __('client_portal.home');
         } elseif ($publicViewer?->isBackofficeUser()) {
             $publicPortalRoute = route('admin.dashboard');
             $publicPortalLabel = __('Administration');
@@ -851,230 +385,16 @@
         }
     @endphp
 
-    {{-- Barre supérieure --}}
-    <div class="topbar py-2 px-3">
-        <div class="container">
-            <div class="d-flex justify-content-end align-items-center gap-4">
-                <a href="{{ route('public.contact') }}">{{ __('Contact') }}</a>
-                <a href="{{ route('home') }}#how-it-works">{{ __('Comment ça marche') }}</a>
-                <span class="text-white text-opacity-25">|</span>
-                <div class="d-flex gap-2">
-                    <a href="{{ route('locale.switch', 'fr') }}"
-                       class="{{ app()->getLocale() === 'fr' ? 'text-white fw-semibold' : '' }}">FR</a>
-                    <span class="text-white text-opacity-25">/</span>
-                    <a href="{{ route('locale.switch', 'en') }}"
-                       class="{{ app()->getLocale() === 'en' ? 'text-white fw-semibold' : '' }}">EN</a>
-                </div>
-            </div>
-        </div>
-    </div>
+    @include('public.partials.header')
 
-    {{-- Navigation --}}
-    <header class="ud-header">
-        <div class="container">
-            <div class="row">
-                <div class="col-lg-12">
-                    <nav class="navbar navbar-expand-lg">
-
-                        {{-- Logo --}}
-                        <a class="navbar-brand" href="{{ route('home') }}">
-                            <x-brand.logo variant="horizontal" alt="{{ __('Autosûr') }}" />
-                        </a>
-
-                        {{-- Toggler mobile --}}
-                        <button class="navbar-toggler" aria-label="{{ __('Menu') }}">
-                            <span class="toggler-icon"></span>
-                            <span class="toggler-icon"></span>
-                            <span class="toggler-icon"></span>
-                        </button>
-
-                        {{-- Menu --}}
-                        <div class="navbar-collapse">
-                            <ul id="nav" class="navbar-nav mx-auto">
-                                <li class="nav-item">
-                                    <a href="{{ route('home') }}#how-it-works"
-                                       class="{{ request()->routeIs('home') ? 'active' : '' }}">
-                                        {{ __('Accueil') }}
-                                    </a>
-                                </li>
-                                <li class="nav-item">
-                                    <a href="{{ route('public.solutions.fleet') }}"
-                                       class="{{ request()->routeIs('public.solutions*') ? 'active' : '' }}">
-                                        {{ __('Entreprises') }}
-                                    </a>
-                                </li>
-                                <li class="nav-item">
-                                    <a href="{{ route('public.technical-visit') }}"
-                                       class="{{ request()->routeIs('public.technical-visit*') ? 'active' : '' }}">
-                                        {{ __('Visite technique') }}
-                                    </a>
-                                </li>
-                                <li class="nav-item">
-                                    <a href="{{ route('public.tarifs') }}"
-                                       class="{{ request()->routeIs('public.tarifs') ? 'active' : '' }}">
-                                        {{ __('Tarifs') }}
-                                    </a>
-                                </li>
-                                <li class="nav-item">
-                                    <a href="{{ route('public.contact') }}"
-                                       class="{{ request()->routeIs('public.contact') ? 'active' : '' }}">
-                                        {{ __('Contact') }}
-                                    </a>
-                                </li>
-                            </ul>
-
-                            {{-- CTA --}}
-                            <div class="navbar-btn d-flex align-items-center gap-2">
-                                @auth
-                                    @if ($publicPortalRoute && $publicPortalLabel)
-                                        <a href="{{ $publicPortalRoute }}" class="ud-main-btn ud-base-btn">
-                                            <i class="bi bi-grid-1x2-fill me-1"></i>{{ $publicPortalLabel }}
-                                        </a>
-                                    @endif
-                                @else
-                                    <a href="{{ route('client.login') }}" class="btn-login px-3">
-                                        {{ __('Connexion') }}
-                                    </a>
-                                    <a href="{{ route('client.register') }}" class="ud-main-btn ud-base-btn">
-                                        {{ __('Créer un compte') }}
-                                    </a>
-                                @endauth
-                            </div>
-                        </div>
-
-                    </nav>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    {{-- Contenu --}}
-    <main>
+    <main id="public-main" tabindex="-1">
         @yield('content')
     </main>
 
-    {{-- Footer --}}
-    <footer class="ud-footer wow fadeInUp" data-wow-delay=".15s">
-        <div class="ud-footer-widgets">
-            <div class="container">
-                <div class="row">
+    @include('public.partials.footer')
 
-                    {{-- Marque --}}
-                    <div class="col-xl-3 col-lg-4 col-md-6">
-                        <div class="ud-widget">
-                            <a href="{{ route('home') }}" class="ud-footer-logo">
-                                <x-brand.logo variant="horizontal" alt="{{ __('Autosûr') }}" style="filter: brightness(0) invert(1); height:40px; width:auto;" />
-                            </a>
-                            <p class="ud-widget-desc">
-                                {{ __("L'expertise au service de votre mobilité. Une solution technologique pour simplifier la gestion de vos documents automobiles au Bénin.") }}
-                            </p>
-                            <ul class="ud-widget-socials">
-                                <li>
-                                    <a href="#" aria-label="Facebook"><i class="lni lni-facebook-filled"></i></a>
-                                </li>
-                                <li>
-                                    <a href="#" aria-label="WhatsApp"><i class="lni lni-whatsapp"></i></a>
-                                </li>
-                                <li>
-                                    <a href="#" aria-label="LinkedIn"><i class="lni lni-linkedin-original"></i></a>
-                                </li>
-                            </ul>
-                        </div>
-                    </div>
-
-                    {{-- Solutions --}}
-                    <div class="col-xl-2 col-lg-2 col-md-6 col-sm-6">
-                        <div class="ud-widget">
-                            <h5 class="ud-widget-title">{{ __('Solutions') }}</h5>
-                            <ul class="ud-widget-links">
-                                <li><a href="{{ route('public.solutions') }}#particuliers">{{ __('Particuliers') }}</a></li>
-                                <li><a href="{{ route('public.solutions.fleet') }}">{{ __('Gestion de flotte') }}</a></li>
-                                <li><a href="{{ route('public.solutions') }}#documents">{{ __('Assurances & documents') }}</a></li>
-                                <li><a href="{{ route('public.solutions') }}#rappels">{{ __('Rappels automatiques') }}</a></li>
-                            </ul>
-                        </div>
-                    </div>
-
-                    {{-- Entreprise --}}
-                    <div class="col-xl-2 col-lg-2 col-md-6 col-sm-6">
-                        <div class="ud-widget">
-                            <h5 class="ud-widget-title">{{ __('Ressources') }}</h5>
-                            <ul class="ud-widget-links">
-                                <li><a href="{{ route('home') }}#why-autosur">{{ __('Pourquoi AutoSûr') }}</a></li>
-                                <li><a href="{{ route('public.tarifs') }}">{{ __('Tarifs') }}</a></li>
-                                <li><a href="{{ route('public.contact') }}">{{ __('Nous contacter') }}</a></li>
-                                <li><a href="{{ route('public.contact') }}#faq">{{ __('FAQ') }}</a></li>
-                                <li><a href="{{ route('public.legal') }}">{{ __('Mentions légales') }}</a></li>
-                                <li><a href="{{ route('public.privacy') }}">{{ __('Confidentialité') }}</a></li>
-                            </ul>
-                        </div>
-                    </div>
-
-                    {{-- Contact --}}
-                    <div class="col-xl-3 col-lg-4 col-md-6">
-                        <div class="ud-widget">
-                            <h5 class="ud-widget-title">{{ __('Contact') }}</h5>
-                            <ul class="ud-widget-links">
-                                <li>
-                                    <i class="lni lni-map-marker me-2"></i>{{ __('Cotonou, Bénin') }}
-                                </li>
-                                <li>
-                                    <i class="lni lni-phone me-2"></i>+229 00 00 00 00
-                                </li>
-                                <li>
-                                    <i class="lni lni-envelope me-2"></i>contact@myautosur.bj
-                                </li>
-                                <li>
-                                    <i class="lni lni-globe me-2"></i>myautosur.bj
-                                </li>
-                            </ul>
-                        </div>
-                    </div>
-
-                    {{-- Compte --}}
-                    <div class="col-xl-2 col-lg-2 col-md-6 col-sm-6">
-                        <div class="ud-widget">
-                            <h5 class="ud-widget-title">{{ __('Mon Compte') }}</h5>
-                            <ul class="ud-widget-links">
-                                @auth
-                                    @if ($publicPortalRoute && $publicPortalLabel)
-                                        <li><a href="{{ $publicPortalRoute }}">{{ $publicPortalLabel }}</a></li>
-                                    @endif
-                                @else
-                                    <li><a href="{{ route('client.login') }}">{{ __('Connexion') }}</a></li>
-                                    <li><a href="{{ route('client.register') }}">{{ __('Créer un compte') }}</a></li>
-                                @endauth
-                            </ul>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-        </div>
-
-        <div class="ud-footer-bottom">
-            <div class="container">
-                <div class="row">
-                    <div class="col-md-8">
-                        <ul class="ud-footer-bottom-left">
-                            <li><a href="{{ route('public.privacy') }}">{{ __('Confidentialité') }}</a></li>
-                            <li><a href="{{ route('public.legal') }}">{{ __('Mentions légales') }}</a></li>
-                            <li><a href="{{ route('public.contact') }}#faq">{{ __('FAQ') }}</a></li>
-                        </ul>
-                    </div>
-                    <div class="col-md-4">
-                        <p class="ud-footer-bottom-right">
-                            &copy; {{ date('Y') }} Autosûr. {{ __('Tous droits réservés.') }}
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </footer>
-
-    {{-- Back to top --}}
-    <a href="javascript:void(0)" class="back-to-top">
-        <i class="lni lni-chevron-up"></i>
+    <a href="#page-top" class="site-back-to-top" aria-label="{{ __('Retour en haut') }}" hidden>
+        <i class="bi bi-arrow-up" aria-hidden="true"></i>
     </a>
 
     @include('partials.cookie-consent')

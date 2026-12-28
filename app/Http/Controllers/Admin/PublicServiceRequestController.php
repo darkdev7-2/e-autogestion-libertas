@@ -36,19 +36,23 @@ class PublicServiceRequestController extends Controller
         return view('admin.public-service-requests.index', compact('requests', 'summary', 'status', 'search'));
     }
 
-    public function show(PublicServiceRequest $publicServiceRequest): View
+    public function show(Request $request, PublicServiceRequest $publicServiceRequest): View
     {
         $this->authorize('view', $publicServiceRequest);
 
         $publicServiceRequest = $this->publicServiceRequestService->loadForAdminShow($publicServiceRequest);
-        $clients = User::query()
-            ->where('role', 'client')
-            ->orderBy('name')
-            ->get(['id', 'name', 'email', 'phone']);
-        $vehicles = Vehicle::query()
-            ->with('user')
-            ->orderBy('immatriculation')
-            ->get(['id', 'user_id', 'immatriculation', 'make', 'model']);
+        $clients = collect();
+        $vehicles = collect();
+        if (! $publicServiceRequest->convertedServiceRequest && $request->user()->can('convert', $publicServiceRequest)) {
+            $clients = User::query()
+                ->where('role', 'client')
+                ->orderBy('name')
+                ->get(['id', 'name', 'email', 'phone']);
+            $vehicles = Vehicle::query()
+                ->with('user:id,name')
+                ->orderBy('immatriculation')
+                ->get(['id', 'user_id', 'immatriculation', 'make', 'model']);
+        }
 
         return view('admin.public-service-requests.show', compact('publicServiceRequest', 'clients', 'vehicles'));
     }
@@ -84,7 +88,7 @@ class PublicServiceRequestController extends Controller
             ->with('success', __('La demande publique a été convertie en prestation à piloter.'));
     }
 
-    public function destroy(PublicServiceRequest $publicServiceRequest): RedirectResponse
+    public function destroy(Request $request, PublicServiceRequest $publicServiceRequest): RedirectResponse
     {
         $this->authorize('delete', $publicServiceRequest);
 
@@ -94,8 +98,9 @@ class PublicServiceRequestController extends Controller
             return back()->with('error', $exception->errors()['deletion'][0] ?? __('La demande publique ne peut pas être supprimée.'));
         }
 
-        return redirect()
-            ->route('admin.public-service-requests.index')
-            ->with('success', __('Demande publique supprimée.'));
+        $redirect = $this->redirectFromAdminList($request, 'admin.public-service-requests.index', ['search', 'status'])
+            ?? redirect()->route('admin.public-service-requests.index');
+
+        return $redirect->with('success', __('Demande publique supprimée.'));
     }
 }

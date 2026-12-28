@@ -3,18 +3,18 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SubmitContactRequest extends FormRequest
 {
-    protected function prepareForValidation(): void
-    {
-        $this->merge([
-            'name' => trim((string) $this->input('name', '')),
-            'email' => trim((string) $this->input('email', '')),
-            'message' => trim((string) $this->input('message', '')),
-            'website_url' => trim((string) $this->input('website_url', '')),
-        ]);
-    }
+    public const SUBJECTS = [
+        'demo' => 'Demander une démo',
+        'tarifs' => 'Questions tarifaires',
+        'flotte' => 'Gestion de flotte entreprise',
+        'support' => 'Support technique',
+        'partenariat' => 'Partenariat',
+        'autre' => 'Autre',
+    ];
 
     public function authorize(): bool
     {
@@ -26,6 +26,7 @@ class SubmitContactRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255'],
+            'subject' => ['nullable', 'string', Rule::in(array_keys(self::SUBJECTS))],
             'message' => ['required', 'string', 'max:2000'],
             'website_url' => ['nullable', 'string', 'max:255'],
         ];

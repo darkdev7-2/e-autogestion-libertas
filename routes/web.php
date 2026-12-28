@@ -1,6 +1,10 @@
 <?php
 
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\CommercialClientController;
+use App\Http\Controllers\CommercialClientImportController;
+use App\Http\Controllers\CommercialClientSubmissionController;
+use App\Http\Controllers\CommercialController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\ClientController as AdminClientController;
@@ -17,11 +21,18 @@ use App\Http\Controllers\Client\ReferralController as ClientReferralController;
 use App\Http\Controllers\Client\ReminderController as ClientReminderController;
 use App\Http\Controllers\Client\SubscriptionController as ClientSubscriptionController;
 use App\Http\Controllers\Admin\PaymentController as AdminPaymentController;
+use App\Http\Controllers\Admin\PlanServiceFeeController;
 use App\Http\Controllers\Admin\ReferralController as AdminReferralController;
 use App\Http\Controllers\Admin\ReminderController as AdminReminderController;
 use App\Http\Controllers\Admin\ReportController as AdminReportController;
+use App\Http\Controllers\Admin\ServiceFeeController;
+use App\Http\Controllers\Admin\ServiceLocationController;
 use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
 use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
+use App\Http\Controllers\NearbyServiceController;
+use App\Models\ServiceFee;
+use App\Models\ServiceLocation;
+use App\Services\PublicSeoSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 
@@ -33,6 +44,9 @@ Route::get('/solutions/particuliers', [\App\Http\Controllers\PublicController::c
 Route::get('/solutions/assurances-documents', [\App\Http\Controllers\PublicController::class, 'solutionDocuments'])->name('public.solutions.documents');
 Route::get('/solutions/rappels-automatiques', [\App\Http\Controllers\PublicController::class, 'solutionRappels'])->name('public.solutions.rappels');
 Route::get('/tarifs', [\App\Http\Controllers\PublicController::class, 'tarifs'])->name('public.tarifs');
+Route::get('/services-a-proximite', [NearbyServiceController::class, 'index'])->name('public.nearby.index');
+Route::post('/services-a-proximite/recherche', [NearbyServiceController::class, 'nearest'])
+    ->middleware('throttle:30,1')->name('public.nearby.nearest');
 Route::get('/a-propos', [\App\Http\Controllers\PublicController::class, 'about'])->name('public.about');
 Route::get('/aide', [\App\Http\Controllers\PublicController::class, 'help'])->name('public.help');
 Route::get('/mentions-legales', [\App\Http\Controllers\PublicController::class, 'legal'])->name('public.legal');
@@ -92,9 +106,9 @@ Route::get('/dashboard', function () {
     }
 
     return redirect()->route($user->dashboardRouteName());
-})->middleware(['auth', 'verified'])->name('dashboard');
+})->middleware(['auth', 'active.account', 'verified'])->name('dashboard');
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'active.account'])->group(function () {
     Route::get('/app/tableau-de-bord', [ClientDashboardController::class, 'index'])
         ->middleware('verified')
         ->name('client.dashboard');
@@ -125,10 +139,23 @@ Route::middleware('auth')->group(function () {
     Route::resource('tickets', TicketController::class);
 
     // Service Requests (Client)
-    Route::get('/app/requests/{serviceRequest}/pay', [\App\Http\Controllers\Client\RequestController::class, 'pay'])->name('client.requests.pay');
+    Route::get('/app/requests/{serviceRequest}/pay', [\App\Http\Controllers\Client\RequestController::class, 'pay'])
+        ->middleware('app.role:client')
+        ->name('client.requests.pay');
+    Route::post('/app/requests/{serviceRequest}/accept-included', [\App\Http\Controllers\Client\RequestController::class, 'acceptIncluded'])
+        ->middleware('app.role:client')
+        ->name('client.requests.accept-included');
     Route::resource('requests', \App\Http\Controllers\Client\RequestController::class)
+        ->middleware('app.role:client')
         ->only(['index', 'create', 'store', 'show'])
+        ->parameters(['requests' => 'serviceRequest'])
         ->names('client.requests');
+    Route::middleware('verified.client-sensitive')
+        ->controller(\App\Http\Controllers\Client\RenewalRequestController::class)
+        ->group(function () {
+            Route::get('/app/documents/{document}/renouvellement', 'create')->name('client.requests.renewal.create');
+            Route::post('/app/documents/{document}/renouvellement', 'store')->name('client.requests.renewal.store');
+        });
 
     Route::get('/app/preferences/notifications', [NotificationPreferenceController::class, 'edit'])
         ->name('notification-preferences.edit');
@@ -161,13 +188,14 @@ Route::middleware('auth')->group(function () {
 });
 
 // Admin Routes
-Route::middleware(['auth', 'app.role:admin|prestataire|collaborateur'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'active.account', 'app.role:admin|prestataire|collaborateur'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard', [AdminDashboardController::class, 'index']); // Alias for backward compatibility
 
     // Vehicles (Admin)
     Route::post('/vehicles/{vehicle}/partners', [\App\Http\Controllers\Admin\VehicleAssignmentController::class, 'store'])->name('vehicles.partners.store');
     Route::delete('/vehicles/{vehicle}/partners/{partner}', [\App\Http\Controllers\Admin\VehicleAssignmentController::class, 'destroy'])->name('vehicles.partners.destroy');
+    Route::delete('/vehicles/{vehicle}/orphan', [AdminVehicleController::class, 'destroyOrphan'])->name('vehicles.orphans.destroy');
     Route::get('/vehicles/export', [AdminVehicleController::class, 'export'])->name('vehicles.export');
     Route::resource('vehicles', AdminVehicleController::class);
 
@@ -194,20 +222,64 @@ Route::middleware(['auth', 'app.role:admin|prestataire|collaborateur'])->prefix(
 
     // Notifications (Admin)
     Route::get('/settings', [AdminSettingsController::class, 'index'])->name('settings.index');
+    Route::patch('/settings/subscriptions', [AdminSettingsController::class, 'updateSubscriptionSales'])
+        ->name('settings.subscriptions.update');
+    Route::patch('/settings/seo/{page}', [AdminSettingsController::class, 'updateSeo'])
+        ->whereIn('page', array_keys(PublicSeoSettings::PAGES))->name('settings.seo.update');
+    Route::middleware('can:manage,'.ServiceLocation::class)->group(function () {
+        Route::resource('etablissements-partenaires', ServiceLocationController::class)
+            ->parameters(['etablissements-partenaires' => 'location'])
+            ->names('service-locations')->except('show');
+    });
+    Route::middleware('can:manageCommercials,'.\App\Models\User::class)
+        ->controller(CommercialController::class)->prefix('commerciaux')->name('commercials.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::post('/attributions', 'updateAttribution')->name('attributions.update');
+            Route::controller(CommercialClientSubmissionController::class)->prefix('demandes')->name('submissions.')->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/{submission}', 'show')->whereNumber('submission')->name('show');
+                Route::post('/{submission}/approve', 'approve')->whereNumber('submission')->name('approve');
+            });
+            Route::get('/{commercial}', 'show')->whereNumber('commercial')->withTrashed()->name('show');
+        });
     Route::get('/subscriptions', [AdminSubscriptionController::class, 'index'])->name('subscriptions.index');
+    Route::middleware('can:manage,'.ServiceFee::class)->group(function () {
+        Route::get('/subscriptions/{plan:code}/service-fees', [PlanServiceFeeController::class, 'index'])
+            ->name('subscriptions.service-fees.index');
+        Route::get('/subscriptions/{plan:code}/service-fees/{serviceFee}/edit', [PlanServiceFeeController::class, 'edit'])
+            ->withoutScopedBindings()
+            ->name('subscriptions.service-fees.edit');
+        Route::patch('/subscriptions/{plan:code}/service-fees/{serviceFee}', [PlanServiceFeeController::class, 'update'])
+            ->withoutScopedBindings()
+            ->name('subscriptions.service-fees.update');
+    });
+    Route::get('/subscriptions/plans/{plan}/edit', [AdminSubscriptionController::class, 'editPlan'])->name('subscriptions.plans.edit');
     Route::patch('/subscriptions/plans/{plan}', [AdminSubscriptionController::class, 'updatePlan'])->name('subscriptions.plans.update');
+    Route::get('/subscriptions/clients/{client}/edit', [AdminSubscriptionController::class, 'editClient'])->name('subscriptions.clients.edit');
     Route::patch('/subscriptions/clients/{client}', [AdminSubscriptionController::class, 'updateClient'])->name('subscriptions.clients.update');
     Route::post('/settings/maintenance/{action}', [AdminSettingsController::class, 'runMaintenance'])->name('settings.maintenance.run');
     Route::get('/reports', [AdminReportController::class, 'index'])->name('reports.index');
     Route::get('/reminders', [AdminReminderController::class, 'index'])->name('reminders.index');
     Route::get('/notifications', [\App\Http\Controllers\Admin\NotificationLogController::class, 'index'])->name('notifications.index');
-    Route::get('/integrations', [\App\Http\Controllers\Admin\IntegrationController::class, 'index'])->name('integrations.index');
-    Route::post('/integrations', [\App\Http\Controllers\Admin\IntegrationController::class, 'update'])->name('integrations.update');
-    Route::post('/integrations/test', [\App\Http\Controllers\Admin\IntegrationController::class, 'test'])->name('integrations.test');
+    Route::middleware('can:manageIntegrations,'.\App\Models\User::class)
+        ->controller(\App\Http\Controllers\Admin\IntegrationController::class)
+        ->prefix('integrations')->name('integrations.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'update')->name('update');
+            Route::post('/test', 'test')->middleware('throttle:6,1,integration-messaging:')->name('test');
+            Route::post('/fedapay', 'updateFedapay')->name('fedapay.update');
+            Route::post('/fedapay/test', 'testFedapay')->middleware('throttle:5,1')->name('fedapay.test');
+        });
 
     // Payments (Admin)
     Route::get('/payments', [AdminPaymentController::class, 'index'])->name('payments.index');
     Route::get('/payments/{payment}', [AdminPaymentController::class, 'show'])->name('payments.show');
+    Route::post('/payments/{payment}/refund-reconciliation', [AdminPaymentController::class, 'recordRefundReconciliation'])
+        ->name('payments.refund-reconciliation');
+    Route::post('/payments/{payment}/refund-status', [AdminPaymentController::class, 'refreshRefundStatus'])
+        ->middleware('throttle:6,1')->name('payments.refund-status');
     Route::post('/payments/{payment}/refund', [AdminPaymentController::class, 'refund'])->name('payments.refund');
 
     // Referrals (Admin)
@@ -224,17 +296,47 @@ Route::middleware(['auth', 'app.role:admin|prestataire|collaborateur'])->prefix(
     Route::resource('tickets', AdminTicketController::class);
 
     // Requests (Admin)
+    Route::patch('/service-fees/{serviceFee}/publication', [ServiceFeeController::class, 'publication'])
+        ->middleware('can:manage,'.ServiceFee::class)
+        ->name('service-fees.publication');
+    Route::resource('service-fees', ServiceFeeController::class)
+        ->middleware('can:manage,'.ServiceFee::class)
+        ->except('show')
+        ->parameters(['service-fees' => 'serviceFee']);
     Route::patch('/requests/{serviceRequest}/assignment', [\App\Http\Controllers\Admin\RequestController::class, 'assign'])->name('requests.assign');
     Route::post('/requests/{serviceRequest}/quote', [\App\Http\Controllers\Admin\RequestController::class, 'quote'])->name('requests.quote');
     Route::post('/requests/{serviceRequest}/payment-reminder', [\App\Http\Controllers\Admin\RequestController::class, 'remindPayment'])->name('requests.remind-payment');
     Route::post('/requests/{serviceRequest}/complete', [\App\Http\Controllers\Admin\RequestController::class, 'complete'])->name('requests.complete');
     Route::delete('/requests/{serviceRequest}', [\App\Http\Controllers\Admin\RequestController::class, 'destroy'])->name('requests.destroy');
     Route::resource('requests', \App\Http\Controllers\Admin\RequestController::class)
-        ->only(['index', 'show']);
+        ->only(['index', 'show'])
+        ->parameters(['requests' => 'serviceRequest']);
+});
+
+Route::middleware(['auth', 'active.account', 'app.role:commercial'])->prefix('commercial')->name('commercial.')->group(function () {
+    Route::get('/', [CommercialController::class, 'dashboard'])->name('dashboard');
+    Route::get('/clients', [CommercialController::class, 'dashboard'])->name('clients.index');
+    Route::controller(CommercialClientSubmissionController::class)->prefix('demandes')->name('submissions.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{submission}', 'show')->whereNumber('submission')->name('show');
+    });
+    Route::controller(CommercialClientController::class)->prefix('clients')->name('clients.')->group(function () {
+        Route::middleware('can:registerReferredClient,'.\App\Models\User::class)->group(function () {
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::controller(CommercialClientImportController::class)->prefix('import')->name('import.')->group(function () {
+                Route::get('/', 'create')->name('create');
+                Route::get('/template', 'downloadTemplate')->name('template');
+                Route::post('/preview', 'preview')->name('preview');
+                Route::post('/confirm', 'confirm')->name('confirm');
+            });
+        });
+        Route::get('/{client}', 'show')->whereNumber('client')->name('show');
+    });
 });
 
 // Partner Routes
-Route::middleware(['auth', 'verified', 'app.role:partner'])->prefix('partner')->name('partner.')->group(function () {
+Route::middleware(['auth', 'active.account', 'verified', 'app.role:partner'])->prefix('partner')->name('partner.')->group(function () {
     Route::get('/', [\App\Http\Controllers\Partner\DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard', [\App\Http\Controllers\Partner\DashboardController::class, 'index']); // Alias
 
@@ -246,10 +348,11 @@ Route::middleware(['auth', 'verified', 'app.role:partner'])->prefix('partner')->
     Route::get('/payments', [\App\Http\Controllers\Partner\PaymentController::class, 'index'])->name('payments.index');
 
     // Requests (Partner)
-    Route::post('/requests/{serviceRequest}/quote', [\App\Http\Controllers\Partner\RequestController::class, 'quote'])->name('requests.quote');
+    Route::post('/requests/{serviceRequest}/start', [\App\Http\Controllers\Partner\RequestController::class, 'start'])->name('requests.start');
     Route::post('/requests/{serviceRequest}/complete', [\App\Http\Controllers\Partner\RequestController::class, 'complete'])->name('requests.complete');
     Route::resource('requests', \App\Http\Controllers\Partner\RequestController::class)
-        ->only(['index', 'show']);
+        ->only(['index', 'show'])
+        ->parameters(['requests' => 'serviceRequest']);
 });
 
 require __DIR__ . '/auth.php';

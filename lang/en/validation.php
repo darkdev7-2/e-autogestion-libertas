@@ -122,7 +122,8 @@ return [
         'mixed' => 'The :attribute field must contain at least one uppercase and one lowercase letter.',
         'numbers' => 'The :attribute field must contain at least one number.',
         'symbols' => 'The :attribute field must contain at least one symbol.',
-        'uncompromised' => 'The given :attribute has appeared in a data leak. Please choose a different :attribute.',
+        'uncompromised' => 'This password appears in a list of exposed passwords. Choose a different password that you only use for AutoSûr.',
+        'guidance' => 'At least 8 characters, including an uppercase letter, a lowercase letter and a number.',
     ],
     'present' => 'The :attribute field must be present.',
     'present_if' => 'The :attribute field must be present when :other is :value.',
@@ -191,6 +192,31 @@ return [
     |
     */
 
-    'attributes' => [],
+    'attributes' => [
+        'name' => 'name',
+        'email' => 'email address',
+        'password' => 'password',
+        'password_confirmation' => 'password confirmation',
+        'current_password' => 'current password',
+        'message' => 'message',
+        'subject' => 'subject',
+        'phone' => 'phone number',
+        'phone_number' => 'phone number',
+        'role' => 'role',
+        'status' => 'status',
+        'period' => 'period',
+        'search' => 'search',
+        'city' => 'town or city',
+        'address' => 'address',
+        'vehicle_id' => 'vehicle',
+        'document_id' => 'document',
+        'issue_date' => 'issue date',
+        'expiry_date' => 'expiry date',
+        'amount' => 'amount',
+        'gateway' => 'payment provider',
+        'file' => 'file',
+        'immatriculation' => 'registration number',
+        'website_url' => 'website',
+    ],
 
 ];

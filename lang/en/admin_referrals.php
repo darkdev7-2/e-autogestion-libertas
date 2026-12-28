@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'status_filters' => 'Filter referrals by status',
+    'pending' => 'To approve',
+    'validated' => 'Approved',
+    'rejected' => 'Rejected',
+    'all' => 'All referrals',
+    'referral' => 'Referral',
+    'registration' => 'Registration and code',
+    'bonuses' => 'Referrer rewards',
+    'bonus_preview' => 'Expected upon approval',
+    'bonus_granted' => 'Rewards granted',
+    'no_bonus' => 'No rewards',
+    'after_validation' => 'Granted on :date',
+    'sponsor_unavailable' => 'Referrer unavailable',
+    'already_processed' => 'This referral has already been processed.',
+    'confirm_validation' => 'Approve this referral and grant rewards from the referrer’s current plan?',
+    'confirm_rejection' => 'Reject this referral?',
+    'confirm_deletion' => 'Delete this referral?',
+    'configure_bonuses' => 'Configure rewards',
+    'no_pending' => 'No referrals to approve for these filters.',
+    'no_results' => 'No referrals match the filters.',
+    'empty' => 'There are no referrals yet.',
+    'results' => '{0} No referrals|{1} :count referral|[2,*] :count referrals',
+];

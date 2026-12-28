@@ -1,183 +1,228 @@
 @extends('layouts.admin')
 
-@section('header', __('Détails du paiement'))
+@php
+    $reference = $payment->transaction_ref ?: ($payment->reference ?: 'PAY-'.$payment->id);
+    $fullyRefunded = $payment->status === 'refunded' || $payment->isRefunded();
+    $status = $fullyRefunded ? 'refunded' : ($payment->status === 'completed' ? 'approved' : $payment->status);
+    $canReconcile = auth()->user()->can('reconcileRefund', $payment);
+    $canRecordRefund = $canReconcile && $payment->canReconcilePartialRefund();
+    $latestRefund = $refundHistory->first();
+    $showBalances = $fullyRefunded || $canRecordRefund || $latestRefund !== null;
+    $showReconciliation = $canReconcile && ($canRecordRefund || $latestRefund
+        || $errors->hasAny(['refunded_amount', 'refund_evidence', 'refund_revision']));
+    $refundedTotal = $fullyRefunded ? $payment->amount : ($latestRefund?->refunded_amount ?? 0);
+    $netAmount = $fullyRefunded ? 0 : (int) $payment->amount - $refundedTotal;
+
+    $currency = $payment->currency === 'XOF' ? 'FCFA' : $payment->currency;
+    $formatAmount = static function (int|float|string $amount) use ($currency): string {
+        $value = (float) $amount;
+
+        return number_format($value, $value === floor($value) ? 0 : 2, ',', ' ').' '.$currency;
+    };
+    $gateway = $payment->gateway === 'fedapay'
+        ? 'FedaPay'
+        : \Illuminate\Support\Str::headline($payment->gateway ?? '');
+    $environment = match ($payment->gateway_environment) {
+        'live' => __('Production'),
+        'sandbox' => __('Mode test'),
+        default => null,
+    };
+    $method = $payment->paymentMethodLabel();
+    $client = $payment->user;
+    $reminder = $payment->reminder;
+    $timezone = config('libertas.timezone_display');
+    $createdAt = $payment->created_at?->timezone($timezone);
+    $paidAt = $payment->paid_at?->timezone($timezone);
+    $refundedAt = $payment->refunded_at?->timezone($timezone);
+@endphp
+
+@section('header', __('Paiement :reference', ['reference' => $reference]))
 
 @section('breadcrumb')
     <x-breadcrumb :items="[
         ['label' => __('Paiements'), 'url' => route('admin.payments.index')],
-        ['label' => $payment->transaction_ref ?? 'PAY-' . $payment->id],
+        ['label' => __('Détails du paiement')],
     ]" />
 @endsection
 
+@section('page-actions')
+    <x-ui.badge :status="$status" />
+    @if($canRefund && $payment->isPaid() && !$fullyRefunded)
+        @can('update', $payment)
+            <form method="POST" action="{{ route('admin.payments.refund', $payment) }}">
+                @csrf
+                <button type="submit" class="btn btn-outline-danger">{{ __('Rembourser') }}</button>
+            </form>
+        @endcan
+    @endif
+@endsection
+
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-payment-record.css') }}?v={{ filemtime(public_path('assets/css/admin-payment-record.css')) }}">
+@endpush
+
+@push('scripts')
+    <script src="{{ asset('assets/js/admin-payment-record.js') }}?v={{ filemtime(public_path('assets/js/admin-payment-record.js')) }}" defer></script>
+@endpush
+
 @section('content')
-    @php
-        $humanizeKey = static fn (?string $value): ?string => $value
-            ? \Illuminate\Support\Str::of($value)->replace('_', ' ')->title()->toString()
-            : null;
-        $paymentMethodLabel = static fn (?string $value): ?string => match ($value) {
-            'mtn_open' => __('MTN Mobile Money'),
-            'moov' => __('Moov Money'),
-            'card' => __('Carte de crédit'),
-            default => $humanizeKey($value),
-        };
+    <div class="payment-record">
+        @if(session('success'))
+            <x-ui.flash class="mb-3" type="success" :message="session('success')" />
+        @endif
+        @if(session('error'))
+            <x-ui.flash class="mb-3" type="error" :message="session('error')" />
+        @endif
 
-        [$statusCls, $statusLabel, $dotCls] = match ($payment->status) {
-            'approved', 'completed' => ['bg-green-100 text-green-700',  __('Approuvé'),     'bg-green-500'],
-            'failed'                => ['bg-red-100 text-red-700',      __('Échoué'),       'bg-red-500'],
-            'refunded'              => ['bg-amber-100 text-amber-700',  __('Remboursé'),    'bg-amber-500'],
-            'pending'               => ['bg-blue-100 text-blue-700',    __('En attente'),   'bg-blue-500'],
-            default                 => ['bg-gray-100 text-gray-500',    __($humanizeKey($payment->status) ?? 'Inconnu'), 'bg-gray-400'],
-        };
-
-        $gatewayColors = [
-            'fedapay'  => 'bg-orange-100 text-orange-700',
-        ];
-        $gatewayCls = $gatewayColors[strtolower($payment->gateway ?? '')] ?? 'bg-gray-100 text-gray-600';
-    @endphp
-
-    {{-- Flash --}}
-    @if(session('success'))
-        <x-ui.flash class="mb-5" type="success" :message="session('success')" />
-    @endif
-    @if(session('error'))
-        <x-ui.flash class="mb-5" type="error" :message="session('error')" />
-    @endif
-
-    {{-- En-tête transaction --}}
-    <div class="bg-white rounded-2xl border border-gray-100 px-6 py-5 mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
-         style="box-shadow: 0 1px 4px rgba(0,0,0,0.04);">
-        <div>
-            <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide mb-1">{{ __('Référence de transaction') }}</p>
-            <p class="text-xl font-extrabold text-gray-900 font-mono tracking-wide">
-                {{ $payment->transaction_ref ?? 'PAY-' . $payment->id }}
-            </p>
-        </div>
-        <div class="flex items-center gap-3 flex-wrap">
-            <span class="inline-flex items-center gap-1.5 text-sm font-bold px-3 py-1.5 rounded-full {{ $statusCls }}">
-                <span class="w-2 h-2 rounded-full inline-block {{ $dotCls }}"></span>
-                {{ $statusLabel }}
-            </span>
-            <span class="text-sm font-bold px-3 py-1.5 rounded-full uppercase {{ $gatewayCls }}">
-                {{ $payment->gateway ?? '—' }}
-            </span>
-            @can('update', $payment)
-                @if($payment->isPaid() && !$payment->isRefunded() && $canRefund)
-                    <form method="POST" action="{{ route('admin.payments.refund', $payment) }}">
-                        @csrf
-                        <button type="submit"
-                                class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white rounded-xl transition-colors"
-                                style="background: linear-gradient(135deg, #d97706 0%, #b45309 100%); box-shadow: 0 4px 12px rgba(217,119,6,0.3);">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                      d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/>
-                            </svg>
-                            {{ __('Rembourser') }}
-                        </button>
-                    </form>
-                @elseif($payment->isPaid() && !$payment->isRefunded())
-                    <span class="inline-flex items-center px-3 py-2 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl">
-                        {{ __('Refunds are currently unavailable for FedaPay payments.') }}
-                    </span>
-                @endif
-            @endcan
-        </div>
-    </div>
-
-    <div class="grid gap-5 lg:grid-cols-3">
-
-        {{-- Résumé transaction (2/3) --}}
-        <div class="lg:col-span-2 bg-white rounded-2xl border border-gray-100 overflow-hidden"
-             style="box-shadow: 0 1px 4px rgba(0,0,0,0.04);">
-            <div class="flex items-center gap-2 px-5 py-4 border-b border-gray-100">
-                <div class="w-6 h-6 rounded-md bg-violet-50 flex items-center justify-center">
-                    <svg class="w-3.5 h-3.5 text-violet-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
-                    </svg>
+        <section class="admin-card payment-summary" aria-label="{{ __('Résumé de la transaction') }}">
+            <dl @class(['payment-totals', 'payment-totals-with-refunds' => $showBalances])>
+                <div>
+                    <dt>{{ __('Montant du paiement') }}</dt>
+                    <dd>{{ $formatAmount($payment->amount) }}</dd>
                 </div>
-                <h3 class="text-sm font-bold text-gray-900">{{ __('Résumé de la transaction') }}</h3>
-            </div>
-            <dl class="grid grid-cols-1 md:grid-cols-2 gap-0">
-                @foreach([
-                    ['label' => __('Client'),               'value' => $payment->user?->name ?? __('Indisponible')],
-                    ['label' => __('Email client'),          'value' => $payment->user?->email ?? __('Indisponible')],
-                    ['label' => __('Passerelle'),            'value' => $payment->gateway ? __($humanizeKey($payment->gateway)) : __('Indisponible')],
-                    ['label' => __('Moyen de paiement'),     'value' => $paymentMethodLabel($payment->payment_method) ?? __('Indisponible')],
-                    ['label' => __('ID transaction passerelle'), 'value' => $payment->gateway_transaction_id ?? __('En attente de confirmation')],
-                    ['label' => __('Montant'),               'value' => number_format((float) $payment->amount, 0, ',', ' ') . ' ' . $payment->currency],
-                    ['label' => __('Créé le'),               'value' => $payment->created_at->timezone('Africa/Porto-Novo')->format('d/m/Y H:i')],
-                ] as $i => $row)
-                    <div class="px-5 py-4 border-b border-gray-50 {{ $i % 2 === 0 ? 'md:border-r' : '' }}">
-                        <dt class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">{{ $row['label'] }}</dt>
-                        <dd class="text-sm font-semibold text-gray-800 break-all">{{ $row['value'] }}</dd>
+                @if($showBalances)
+                    <div>
+                        <dt>{{ __('payment_refunds.recorded') }}</dt>
+                        <dd>{{ $formatAmount($refundedTotal) }}</dd>
                     </div>
-                @endforeach
-                @if($payment->description)
-                    <div class="px-5 py-4 md:col-span-2 border-b border-gray-50">
-                        <dt class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">{{ __('Description') }}</dt>
-                        <dd class="text-sm text-gray-700">{{ $payment->description }}</dd>
+                    <div class="payment-net">
+                        <dt>{{ __('payment_refunds.net') }}</dt>
+                        <dd>{{ $formatAmount($netAmount) }}</dd>
                     </div>
                 @endif
             </dl>
-        </div>
 
-        {{-- Contexte rappel (1/3) --}}
-        <div class="bg-white rounded-2xl border border-gray-100 p-5"
-             style="box-shadow: 0 1px 4px rgba(0,0,0,0.04);">
-            <div class="flex items-center gap-2 mb-4">
-                <div class="w-6 h-6 rounded-md bg-amber-50 flex items-center justify-center">
-                    <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
+            @if($gateway || $environment || $payment->gateway_transaction_id)
+                <div class="payment-reference-bar">
+                    @if($gateway || $environment)
+                        <div class="payment-provider">
+                            <span class="admin-record-icon"><i class="bi bi-credit-card" aria-hidden="true"></i></span>
+                            <div>
+                                @if($gateway)<strong>{{ $gateway }}</strong>@endif
+                                @if($environment)<small>{{ $environment }}</small>@endif
+                            </div>
+                        </div>
+                    @endif
+                    @if($payment->gateway_transaction_id)
+                        <div class="payment-reference" data-payment-reference>
+                            <span>{{ __('Identifiant de transaction') }}</span>
+                            <div>
+                                <code data-payment-reference-value>{{ $payment->gateway_transaction_id }}</code>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" hidden data-payment-copy
+                                        aria-label="{{ __('Copier l’identifiant de transaction') }}"
+                                        data-copied="{{ __('Copié') }}"
+                                        data-copy-error="{{ __('Copie impossible. Sélectionnez l’identifiant.') }}">
+                                    <i class="bi bi-copy" aria-hidden="true"></i> {{ __('Copier') }}
+                                </button>
+                            </div>
+                            <small class="payment-copy-status" role="status" data-payment-copy-status></small>
+                        </div>
+                    @endif
                 </div>
-                <h3 class="text-sm font-bold text-gray-900">{{ __('Rappel associé') }}</h3>
-            </div>
-
-            @if($payment->reminder)
-                <dl class="space-y-4">
-                    <div>
-                        <dt class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">{{ __('Type') }}</dt>
-                        <dd class="text-sm font-semibold text-gray-800">
-                            {{ __($humanizeKey($payment->reminder->type)) }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">{{ __('Échéance') }}</dt>
-                        <dd class="text-sm font-semibold text-gray-800">{{ $payment->reminder->due_date->timezone('Africa/Porto-Novo')->format('d/m/Y') }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">{{ __('Véhicule') }}</dt>
-                        <dd class="text-sm font-bold text-gray-800 font-mono">
-                            {{ $payment->reminder->vehicle?->immatriculation ?? '—' }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">{{ __('Document') }}</dt>
-                        <dd class="text-sm font-semibold text-gray-800">
-                            {{ $payment->reminder->document?->title ?? $humanizeKey($payment->reminder->document?->type ?? $payment->reminder->type) }}
-                        </dd>
-                    </div>
-                </dl>
-            @else
-                    <x-ui.empty-state
-                        class="py-8"
-                        :title="__('Aucun rappel associé')"
-                        :description="__('Ce paiement n\'est lié à aucun rappel.')"
-                        icon="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
-                    />
             @endif
+        </section>
 
-            <div class="mt-6 pt-4 border-t border-gray-100">
-                <a href="{{ route('admin.payments.index') }}"
-                   class="flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-gray-700 transition-colors">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                    </svg>
-                    {{ __('Retour aux paiements') }}
-                </a>
-            </div>
-        </div>
+        @if($showReconciliation)
+            @include('admin.payments.refund-reconciliation')
+        @endif
+
+        <section class="admin-card payment-record-panel" aria-labelledby="payment-details-title">
+            <h2 id="payment-details-title" class="payment-record-heading">
+                <span class="admin-record-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
+                {{ __('Détails de la transaction') }}
+            </h2>
+            <dl class="payment-facts">
+                <div>
+                    <dt>{{ __('Client') }}</dt>
+                    <dd>
+                        @if($client && auth()->user()->can('viewClient', $client))
+                            <a href="{{ route('admin.clients.show', $client) }}">{{ $client->name }}</a>
+                        @else
+                            {{ $client?->name ?? __('Indisponible') }}
+                        @endif
+                    </dd>
+                    @if($client?->email)
+                        <dd class="payment-fact-note"><a href="mailto:{{ $client->email }}">{{ $client->email }}</a></dd>
+                    @endif
+                </div>
+                @if($method)
+                    <div>
+                        <dt>{{ __('Moyen de paiement') }}</dt>
+                        <dd>{{ $method }}</dd>
+                    </div>
+                @endif
+                @if($serviceRequest && auth()->user()->can('view', $serviceRequest))
+                    <div>
+                        <dt>{{ __('Prestation') }}</dt>
+                        <dd>
+                            <a href="{{ route('admin.requests.show', $serviceRequest) }}">{{ $serviceRequest->referenceNumber() }}</a>
+                        </dd>
+                        <dd class="payment-fact-note"><x-request.type-label :type="$serviceRequest->type_prestation" /></dd>
+                    </div>
+                @endif
+                @foreach([
+                    [__('Créé le'), $createdAt],
+                    [__('Payé le'), $paidAt],
+                    [__('Remboursé le'), $refundedAt],
+                ] as [$label, $date])
+                    @if($date)
+                        <div>
+                            <dt>{{ $label }}</dt>
+                            <dd><time datetime="{{ $date->toIso8601String() }}">{{ $date->format('d/m/Y H:i') }}</time></dd>
+                        </div>
+                    @endif
+                @endforeach
+                @if($payment->description)
+                    <div class="payment-fact-full">
+                        <dt>{{ __('Description') }}</dt>
+                        <dd>{{ $payment->description }}</dd>
+                    </div>
+                @endif
+            </dl>
+
+            @if($reminder)
+                <details class="payment-disclosure">
+                    <summary>{{ __('Rappel associé') }}</summary>
+                    <dl class="payment-facts">
+                        @php
+                            $reminderType = match ($reminder->type) {
+                                'expiry_warning_30d' => __('J-30'),
+                                'expiry_warning_7d' => __('J-7'),
+                                'expiry_warning_1d' => __('J-1'),
+                                'expiry_today' => __('Jour J'),
+                                'expiry_overdue_3d' => __('Relance J+3'),
+                                default => \Illuminate\Support\Str::headline($reminder->type),
+                            };
+                        @endphp
+                        <div>
+                            <dt>{{ __('Type de rappel') }}</dt>
+                            <dd>{{ $reminderType }}</dd>
+                        </div>
+                        @if($reminder->due_date)
+                            <div>
+                                <dt>{{ __('Date du rappel') }}</dt>
+                                <dd><time datetime="{{ $reminder->due_date->toDateString() }}">{{ $reminder->due_date->format('d/m/Y') }}</time></dd>
+                            </div>
+                        @endif
+                        @if($reminder->vehicle)
+                            <div>
+                                <dt>{{ __('Véhicule') }}</dt>
+                                <dd><a href="{{ route('admin.vehicles.show', $reminder->vehicle) }}">{{ $reminder->vehicle->immatriculation }}</a></dd>
+                            </div>
+                        @endif
+                        @if($reminder->document)
+                            <div>
+                                <dt>{{ __('Document') }}</dt>
+                                <dd>
+                                    <a href="{{ route('admin.documents.show', $reminder->document) }}" target="_blank" rel="noopener">
+                                        {{ $reminder->document->title ?: $reminder->document->vehicleDocumentLabel() }}
+                                    </a>
+                                </dd>
+                            </div>
+                        @endif
+                    </dl>
+                </details>
+            @endif
+        </section>
     </div>
-
 @endsection

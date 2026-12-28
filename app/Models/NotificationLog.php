@@ -12,6 +12,8 @@ class NotificationLog extends Model
 {
     use MassPrunable;
 
+    public const SENT_STATUSES = ['sent', 'success', 'envoyé'];
+
     /**
      * @var array<class-string<self>, array<int, string>>
      */
@@ -48,6 +50,106 @@ class NotificationLog extends Model
     public function prunable(): Builder
     {
         return static::where('created_at', '<=', now()->subYear());
+    }
+
+    public static function defaultSubject(?string $type): string
+    {
+        return match ($type) {
+            'request_quoted' => 'Devis disponible',
+            'request_confirmed' => 'Prestation confirmée',
+            'request_assigned' => 'Nouvelle prestation assignée',
+            'request_paid' => 'Paiement de la prestation confirmé',
+            'request_completed' => 'Prestation terminée',
+            'request_payment_reminder' => 'Relance de paiement AutoSûr',
+            'document_reminder_processed', 'document_expiry' => 'Rappel de document',
+            'document_expiry_j30' => 'Document à renouveler dans 30 jours',
+            'document_expiry_j7' => 'Document à renouveler dans 7 jours',
+            'document_expiry_j0' => 'Document à renouveler aujourd’hui',
+            'document_expiry_j3' => 'Document expiré depuis 3 jours',
+            'payment_receipt' => 'Reçu de paiement',
+            'admin_report' => 'Rapport hebdomadaire',
+            'manual_email' => 'E-mail manuel',
+            'manual_sms' => 'SMS manuel',
+            default => 'Notification',
+        };
+    }
+
+    public function displaySubject(): string
+    {
+        $type = $this->type_notification;
+        $channel = $this->canal;
+        $subject = trim((string) $this->subject);
+
+        if ($subject === '' || $subject === $type || $subject === "{$type} via {$channel}"
+            || ($type === 'document_reminder_processed' && $subject === "Rappel document via {$channel}")) {
+            $subject = trim((string) ($this->data['subject'] ?? '')) ?: static::defaultSubject($type);
+        }
+
+        return __($subject);
+    }
+
+    public function displayChannel(): string
+    {
+        return match ($this->canal) {
+            'email' => __('Email'),
+            'sms' => __('SMS'),
+            'whatsapp' => __('WhatsApp'),
+            'none' => __('Aucun canal'),
+            default => __('Canal inconnu'),
+        };
+    }
+
+    public function scopeDeliveryStatusIs(Builder $query, string $status): Builder
+    {
+        return $query->whereIn('statut_envoi', $status === 'sent' ? self::SENT_STATUSES : [$status]);
+    }
+
+    public function deliveryStatus(): ?string
+    {
+        return in_array($this->statut_envoi, self::SENT_STATUSES, true) ? 'sent' : $this->statut_envoi;
+    }
+
+    public function displayStatus(): string
+    {
+        return match ($this->deliveryStatus()) {
+            'sent' => __('Envoyé'),
+            'failed' => __('Échoué'),
+            'pending' => __('En attente'),
+            'queued' => __('En file'),
+            'skipped' => __('Non envoyé'),
+            default => __('Statut inconnu'),
+        };
+    }
+
+    public function displaySkipReason(): ?string
+    {
+        return match ($this->code_erreur ?? $this->data['error'] ?? null) {
+            'no_available_channel' => __('Aucun canal d’envoi disponible.'),
+            'opt_out' => __('Les notifications sont désactivées pour ce destinataire.'),
+            default => null,
+        };
+    }
+
+    public function displayDeliveryIssue(): ?string
+    {
+        return $this->displaySkipReason() ?? match ($this->code_erreur ?? $this->data['error'] ?? null) {
+            'notification_resource_missing' => __('Document ou destinataire introuvable.'),
+            default => null,
+        };
+    }
+
+    public function renewalReminderDocumentId(): ?int
+    {
+        $type = $this->type_notification;
+
+        if (! in_array($type, ['document_reminder_processed', 'document_expiry'], true)
+            && ! str_starts_with($type ?? '', 'document_expiry_')) {
+            return null;
+        }
+
+        return filter_var($this->document_id ?? $this->data['document_id'] ?? null, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]) ?: null;
     }
 
     /**

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\ClientPhoneAccessController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
@@ -30,9 +31,27 @@ Route::middleware('guest')->group(function () {
     Route::get('client/login', [AuthenticatedSessionController::class, 'createClient'])
         ->name('client.login');
 
+    Route::controller(ClientPhoneAccessController::class)->prefix('client/acces-telephone')->name('client.phone.')->group(function () {
+        Route::get('/', 'create')->name('access');
+        Route::post('/', 'send')->middleware('throttle:3,1,client-phone-send:')->name('send');
+        Route::get('code', 'code')->name('code');
+        Route::post('code', 'reset')->middleware('throttle:5,1,client-phone-confirm:')->name('reset');
+    });
+
     Route::post('client/login', [AuthenticatedSessionController::class, 'storeClient'])
         ->defaults('auth_space', 'client')
         ->name('client.login.store');
+
+    Route::get('client/verification-connexion', [AuthenticatedSessionController::class, 'showClientChallenge'])
+        ->name('client.login.challenge');
+
+    Route::post('client/verification-connexion', [AuthenticatedSessionController::class, 'verifyClientChallenge'])
+        ->middleware('throttle:20,1,client-login-verify:')
+        ->name('client.login.challenge.verify');
+
+    Route::post('client/verification-connexion/renvoyer', [AuthenticatedSessionController::class, 'resendClientChallenge'])
+        ->middleware('throttle:10,1,client-login-resend:')
+        ->name('client.login.challenge.resend');
 
     Route::get('partner/login', [AuthenticatedSessionController::class, 'createPartner'])
         ->name('partner.login');
@@ -47,6 +66,28 @@ Route::middleware('guest')->group(function () {
     Route::post('admin/login', [AuthenticatedSessionController::class, 'storeAdmin'])
         ->defaults('auth_space', 'admin')
         ->name('admin.login.store');
+
+    Route::get('admin/two-factor', [AuthenticatedSessionController::class, 'showProfessionalChallenge'])->name('admin.mfa.show');
+    Route::post('admin/two-factor', [AuthenticatedSessionController::class, 'verifyProfessionalChallenge'])
+        ->middleware('throttle:20,1,professional-login-verify:')->name('admin.mfa.verify');
+    Route::post('admin/two-factor/renvoyer', [AuthenticatedSessionController::class, 'resendProfessionalChallenge'])
+        ->middleware('throttle:10,1,professional-login-resend:')->name('admin.mfa.resend');
+
+    Route::get('commercial/login', [AuthenticatedSessionController::class, 'createCommercial'])
+        ->name('commercial.login');
+
+    Route::post('commercial/login', [AuthenticatedSessionController::class, 'storeCommercial'])
+        ->defaults('auth_space', 'commercial')
+        ->name('commercial.login.store');
+
+    Route::get('commercial/forgot-password', [PasswordResetLinkController::class, 'create'])
+        ->defaults('auth_space', 'commercial')
+        ->name('commercial.password.request');
+
+    Route::post('commercial/forgot-password', [PasswordResetLinkController::class, 'store'])
+        ->defaults('auth_space', 'commercial')
+        ->middleware('throttle:3,1')
+        ->name('commercial.password.email');
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->defaults('auth_space', 'client')

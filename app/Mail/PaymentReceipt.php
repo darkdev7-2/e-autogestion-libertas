@@ -22,7 +22,9 @@ class PaymentReceipt extends Mailable
     public function __construct(
         public User $user,
         public Payment $payment
-    ) {}
+    ) {
+        $this->locale('fr');
+    }
 
     /**
      * Get the message envelope.

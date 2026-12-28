@@ -9,6 +9,7 @@ use App\Http\Requests\UpdateSubscriptionCatalogRequest;
 use App\Models\User;
 use App\Services\SubscriptionService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class SubscriptionController extends Controller
@@ -24,22 +25,50 @@ class SubscriptionController extends Controller
         return view('admin.subscriptions.index', [
             'catalog' => $this->subscriptionService->catalogForAdmin(),
             'planOptions' => $this->subscriptionService->planOptions(),
-            'clients' => $this->subscriptionService->paginateClientsForAdmin($validated['search'] ?? null),
+            'clients' => $this->subscriptionService->paginateClientsForAdmin($validated['search'] ?? null, $validated['formule'] ?? null),
+            'filters' => $validated,
         ]);
     }
 
-    public function updatePlan(UpdateSubscriptionCatalogRequest $request, string $plan): RedirectResponse
+    public function editPlan(AdminSubscriptionIndexRequest $request, string $plan): View
+    {
+        $this->authorize('viewSettings', User::class);
+
+        $definition = collect($this->subscriptionService->catalogForAdmin())->firstWhere('code', $plan);
+        abort_if($definition === null, 404);
+
+        return view('admin.subscriptions.edit-plan', [
+            'plan' => $definition,
+            'planOptions' => $this->subscriptionService->planOptions(),
+            'filters' => $request->validated(),
+        ]);
+    }
+
+    public function updatePlan(UpdateSubscriptionCatalogRequest $request, string $plan): RedirectResponse|Response
     {
         $this->authorize('viewSettings', User::class);
 
         $this->subscriptionService->updatePlanDefinition($plan, $request->validated());
 
-        return redirect()
-            ->route('admin.subscriptions.index')
-            ->with('success', __('Le catalogue de la formule a été mis à jour.'));
+        $redirect = $this->redirectFromAdminList($request, 'admin.subscriptions.index', ['search', 'formule'])
+            ?? redirect()->route('admin.subscriptions.index');
+
+        return $this->respondToAdminEdit($request, $redirect->with('success', __('Le catalogue de la formule a été mis à jour.')));
     }
 
-    public function updateClient(UpdateClientSubscriptionRequest $request, User $client): RedirectResponse
+    public function editClient(AdminSubscriptionIndexRequest $request, User $client): View
+    {
+        $this->authorize('viewSettings', User::class);
+        $this->authorize('updateClient', $client);
+
+        return view('admin.subscriptions.edit-client', [
+            'client' => $client->load('activeSubscription'),
+            'planOptions' => $this->subscriptionService->planOptions(),
+            'filters' => $request->validated(),
+        ]);
+    }
+
+    public function updateClient(UpdateClientSubscriptionRequest $request, User $client): RedirectResponse|Response
     {
         $this->authorize('viewSettings', User::class);
         $this->authorize('updateClient', $client);
@@ -52,8 +81,9 @@ class SubscriptionController extends Controller
             (bool) ($validated['apply_trial_rules'] ?? false),
         );
 
-        return redirect()
-            ->route('admin.subscriptions.index')
-            ->with('success', __('La formule du client a été mise à jour.'));
+        $redirect = $this->redirectFromAdminList($request, 'admin.subscriptions.index', ['search', 'formule'])
+            ?? redirect()->route('admin.subscriptions.index');
+
+        return $this->respondToAdminEdit($request, $redirect->with('success', __('La formule du client a été mise à jour.')));
     }
 }

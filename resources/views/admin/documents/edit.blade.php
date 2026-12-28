@@ -40,14 +40,14 @@
     }" x-init="checkExpiry()">
         {{-- BLOC GAUCHE : FORMULAIRE (60%) --}}
         <div class="col-lg-7 col-xl-8">
-            <div class="card card-warning card-outline mb-4">
+            <div class="card content-card admin-form-card mb-4">
                 <div class="card-header">
                     <h3 class="card-title fw-bold">
                         <i class="bi bi-file-earmark-text-fill me-2"></i> {{ __('Modifier le document') }}
                     </h3>
                 </div>
                 
-                <form method="POST" action="{{ route('documents.update', $document) }}">
+                <form method="POST" action="{{ route('documents.update', $document) }}" data-admin-edit-form>
                     @csrf
                     @method('PUT')
                     
@@ -116,9 +116,9 @@
                         </div>
                     </div>
 
-                    <div class="card-footer d-flex justify-content-end gap-2 bg-light">
+                    <div class="card-footer d-flex justify-content-end gap-2 bg-white">
                         <a href="{{ url()->previous() }}" class="btn btn-secondary">{{ __('Annuler') }}</a>
-                        <button type="submit" class="btn btn-warning fw-bold text-white">{{ __('Mettre à jour') }}</button>
+                        <button type="submit" class="btn btn-primary fw-bold">{{ __('Mettre à jour') }}</button>
                     </div>
                 </form>
             </div>
@@ -127,19 +127,10 @@
         {{-- BLOC DROITE : APERÇU (40%) --}}
         <div class="col-lg-5 col-xl-4 d-none d-lg-block">
             <div class="position-sticky" style="top: 20px;">
-                <div class="card shadow-sm border-0" style="border-radius: 15px; overflow: hidden; background: linear-gradient(145deg, #ffffff, #f3f4f6);">
-                    <!-- Header Aperçu Document -->
-                    <div class="p-4 text-white d-flex align-items-center justify-content-between" 
-                         :class="{
-                            'bg-primary': type === 'assurance',
-                            'bg-info': type === 'visite_technique',
-                            'bg-warning text-dark': type === 'vignette',
-                            'bg-secondary': type === 'carte_grise',
-                            'bg-success': type === 'permis',
-                            'bg-dark': !type
-                         }">
+                <div class="card content-card admin-form-preview">
+                    <div class="card-header admin-record-summary">
                         <div class="d-flex align-items-center gap-3">
-                            <i class="bi fs-1" :class="{
+                            <i class="bi admin-record-icon" aria-hidden="true" :class="{
                                 'bi-shield-check': type === 'assurance',
                                 'bi-tools': type === 'visite_technique',
                                 'bi-tags': type === 'vignette',

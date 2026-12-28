@@ -26,6 +26,7 @@ class PublicServiceRequestService
             'phone' => $data['phone'],
             'email' => $data['email'] ?: null,
             'immatriculation' => $data['immatriculation'],
+            'type_vehicule' => $data['type_vehicule'] ?? null,
             'vehicle_make' => $data['vehicle_make'] ?: null,
             'vehicle_model' => $data['vehicle_model'] ?: null,
             'requested_date' => $data['requested_date'],
@@ -37,7 +38,7 @@ class PublicServiceRequestService
         ]);
     }
 
-    public function paginateForAdmin(?string $status = null, ?string $search = null, int $perPage = 20): LengthAwarePaginator
+    public function paginateForAdmin(?string $status = null, ?string $search = null, ?int $perPage = null): LengthAwarePaginator
     {
         return $this->baseAdminQuery($search)
             ->with(['convertedServiceRequest', 'convertedBy'])
@@ -55,7 +56,7 @@ class PublicServiceRequestService
             ")
             ->orderBy('requested_date')
             ->latest('id')
-            ->paginate($perPage);
+            ->paginate($perPage ?? config('libertas.admin_list_per_page'));
     }
 
     /**

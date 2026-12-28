@@ -12,6 +12,14 @@ use App\Models\ServiceRequest;
 class Vehicle extends Model
 {
     use SoftDeletes, \Illuminate\Database\Eloquent\Factories\HasFactory;
+
+    public const TYPES = [
+        'auto' => 'Voiture',
+        'moto' => 'Moto',
+        'tricycle' => 'Tricycle',
+        'camion' => 'Camion',
+    ];
+
     protected $fillable = [
         'user_id',
         'make',
@@ -33,6 +41,13 @@ class Vehicle extends Model
     public function setVinAttribute($value)
     {
         $this->attributes['numero_chassis'] = $value;
+    }
+
+    public static function typeLabel(?string $type): ?string
+    {
+        $label = self::TYPES[$type ?? ''] ?? null;
+
+        return $label === null ? null : __($label);
     }
 
     public function scopeActive($query)

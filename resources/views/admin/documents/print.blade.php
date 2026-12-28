@@ -5,9 +5,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ __('Rapport des Documents - Autosûr') }}</title>
+    <x-brand.outfit-font />
     <style>
         body {
-            font-family: sans-serif;
             font-size: 12px;
             margin: 20px;
         }
@@ -56,7 +56,7 @@
     </style>
 </head>
 
-<body onload="window.print()">
+<body class="autosur-outfit" onload="window.print()">
     <div class="header">
         <span class="logo">
             <img src="{{ asset('assets/brand/autosur-logo-horizontal.png') }}" alt="AUTO SUR">
@@ -94,8 +94,12 @@
                 <tr>
                     <td>{{ $doc->created_at->format('d/m/Y') }}</td>
                     <td>
-                        {{ $doc->vehicle->immatriculation }}<br>
-                        <small>{{ $doc->vehicle->make }} {{ $doc->vehicle->model }}</small>
+                        @if ($doc->vehicle)
+                            {{ $doc->vehicle->immatriculation }}<br>
+                            <small>{{ $doc->vehicle->make }} {{ $doc->vehicle->model }}</small>
+                        @else
+                            —
+                        @endif
                     </td>
                     <td style="text-transform: capitalize;">{{ __($doc->type) }}</td>
                     <td>{{ $doc->title }}</td>

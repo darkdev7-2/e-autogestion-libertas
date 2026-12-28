@@ -32,7 +32,7 @@
             <div class="autosur-request-toolbar__meta">
                 <span class="badge text-bg-light border text-dark">{{ trans_choice(':count dossier ouvert|:count dossiers ouverts', $openRequests, ['count' => $openRequests]) }}</span>
                 @if($quotedRequests > 0)
-                    <span class="badge text-bg-warning">{{ trans_choice(':count devis à payer|:count devis à payer', $quotedRequests, ['count' => $quotedRequests]) }}</span>
+                    <span class="badge text-bg-warning">{{ __('Devis transmis') }} · {{ $quotedRequests }}</span>
                 @endif
                 <a href="{{ route('client.requests.create') }}" class="btn btn-primary shadow-sm rounded-pill px-4">
                     <i class="bi bi-plus-lg me-2"></i>{{ __('Nouvelle demande') }}
@@ -56,7 +56,7 @@
                 <div class="card-body">
                     <span class="autosur-request-stat__label">{{ __('Devis prêts') }}</span>
                     <strong class="autosur-request-stat__value">{{ $quotedRequests }}</strong>
-                    <span class="autosur-request-stat__copy">{{ __('Les dossiers qui peuvent être ouverts au traitement dès confirmation du paiement.') }}</span>
+                    <span class="autosur-request-stat__copy">{{ __('Payez le devis ou confirmez la prestation si elle est incluse.') }}</span>
                 </div>
             </div>
         </div>
@@ -65,7 +65,7 @@
                 <div class="card-body">
                     <span class="autosur-request-stat__label">{{ __('Traitements en cours') }}</span>
                     <strong class="autosur-request-stat__value">{{ $activeRequests }}</strong>
-                    <span class="autosur-request-stat__copy">{{ __('Les prestations déjà payées et en exécution par l’équipe.') }}</span>
+                    <span class="autosur-request-stat__copy">{{ __('Les prestations en exécution par l’équipe.') }}</span>
                 </div>
             </div>
         </div>
@@ -110,7 +110,7 @@
                         @php
                             $nextStep = match ($req->status) {
                                 \App\Models\ServiceRequest::STATUS_PENDING => __('Nous préparons le chiffrage de ce dossier.'),
-                                \App\Models\ServiceRequest::STATUS_QUOTED => __('Votre paiement ouvre le traitement de la prestation.'),
+                                \App\Models\ServiceRequest::STATUS_QUOTED => $req->hasNoChargeQuote() ? __('Confirmez cette prestation incluse pour lancer le traitement.') : __('Votre paiement ouvre le traitement de la prestation.'),
                                 \App\Models\ServiceRequest::STATUS_IN_PROGRESS => __('Le dossier est en cours d’exécution, aucun paiement complémentaire n’est attendu.'),
                                 \App\Models\ServiceRequest::STATUS_COMPLETED => __('Le dossier est terminé, vous pouvez simplement conserver sa trace ici.'),
                                 default => __('Le dossier est fermé pour le moment.'),
@@ -119,16 +119,17 @@
                         <tr>
                             <td class="ps-4">
                                 <div class="autosur-request-table__title">{{ $req->referenceNumber() }} · <x-request.type-label :type="$req->type_prestation" /></div>
-                                @if($req->vehicle)
-                                    <span class="autosur-request-table__meta">{{ $req->vehicle->immatriculation }}</span>
+                                @php($vehicleLabel = implode(' · ', array_filter([$req->vehicleTypeLabel(), $req->vehicle?->immatriculation ?? $req->publicServiceRequest?->immatriculation])))
+                                @if ($vehicleLabel !== '')
+                                    <span class="autosur-request-table__meta">{{ $vehicleLabel }}</span>
                                 @endif
                             </td>
                             <td>
-                                <x-request.status-badge :status="$req->status" />
+                                <x-request.status-badge :status="$req->status" :no-charge="$req->hasNoChargeQuote()" />
                                 <span class="autosur-request-next">{{ $nextStep }}</span>
                             </td>
                             <td>
-                                @if($req->amount)
+                                @if($req->amount !== null)
                                     <span class="fw-bold text-dark">{{ number_format($req->amount, 0, ',', ' ') }} FCFA</span>
                                 @else
                                     <span class="text-muted small">{{ __('Montant à venir avec le devis') }}</span>
@@ -143,11 +144,11 @@
                                     <a href="{{ route('client.requests.show', $req) }}" class="btn btn-sm btn-light border text-primary fw-semibold rounded-pill px-3">
                                         {{ __('Ouvrir') }}
                                     </a>
-                                    @if($req->status === \App\Models\ServiceRequest::STATUS_QUOTED)
+                                    @can('pay', $req)
                                         <a href="{{ route('client.requests.pay', $req) }}" class="btn btn-sm btn-primary shadow-sm rounded-pill px-3">
                                             {{ __('Payer') }}
                                         </a>
-                                    @endif
+                                    @endcan
                                 </div>
                             </td>
                         </tr>

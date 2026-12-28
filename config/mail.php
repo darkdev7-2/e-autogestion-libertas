@@ -1,5 +1,9 @@
 <?php
 
+$contactMailer = env('MAIL_CONTACT_MAILER');
+$usesPleskLocalRelay = $contactMailer === 'contact_relay';
+$contactFrom = ['address' => 'contact@myautosur.bj', 'name' => 'AutoSûr'];
+
 return [
 
     /*
@@ -14,7 +18,10 @@ return [
     |
     */
 
-    'default' => env('MAIL_MAILER', 'log'),
+    // The local SMTP relay is reserved for the website's contact mailbox.
+    'default' => $usesPleskLocalRelay ? 'sendmail' : env('MAIL_MAILER', 'log'),
+
+    'contact_mailer' => $contactMailer,
 
     /*
     |--------------------------------------------------------------------------
@@ -36,6 +43,17 @@ return [
     */
 
     'mailers' => [
+        'contact_relay' => [
+            'transport' => 'smtp',
+            'scheme' => 'smtp',
+            'host' => env('MAIL_CONTACT_RELAY_HOST', '127.0.0.1'),
+            'port' => 25,
+            'auto_tls' => env('MAIL_CONTACT_RELAY_TLS', true),
+            'require_tls' => env('MAIL_CONTACT_RELAY_TLS', true),
+            'timeout' => 10,
+            'local_domain' => 'myautosur.bj',
+            'from' => $contactFrom,
+        ],
 
         'smtp' => [
             'transport' => 'smtp',
@@ -119,7 +137,7 @@ return [
     |
     */
 
-    'from' => [
+    'from' => $usesPleskLocalRelay ? $contactFrom : [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', 'Example'),
     ],

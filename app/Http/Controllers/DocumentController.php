@@ -61,7 +61,9 @@ class DocumentController extends Controller
     {
         $this->authorize('view', $document);
         $this->authorize('create', Document::class);
-        $this->authorize('createForVehicle', [Document::class, $document->vehicle]);
+        $vehicle = $document->vehicle;
+        abort_if($vehicle === null, 404);
+        $this->authorize('createForVehicle', [Document::class, $vehicle]);
 
         $user = auth()->user();
         $vehicles = $this->documentService->getVehiclesForForm($user);
@@ -130,7 +132,7 @@ class DocumentController extends Controller
         return view('documents.edit', compact('document'));
     }
 
-    public function update(UpdateDocumentRequest $request, Document $document): RedirectResponse
+    public function update(UpdateDocumentRequest $request, Document $document): Response
     {
         $this->authorize('update', $document);
 
@@ -142,7 +144,7 @@ class DocumentController extends Controller
             $request->user()
         );
 
-        return back()->with('success', __('Document mis à jour avec succès.'));
+        return $this->respondToAdminEdit($request, back()->with('success', __('Document mis à jour avec succès.')));
     }
 
     public function archive(Document $document): RedirectResponse

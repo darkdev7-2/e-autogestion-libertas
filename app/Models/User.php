@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Notifications\VerifyAccountEmail;
+use App\Support\ClientPhone;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -44,6 +47,14 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        'client_phone_key',
+        'admin_mfa_secret',
+        'admin_mfa_recovery_codes',
+        'admin_mfa_last_step',
+        'admin_mfa_confirmed_at',
+        'admin_mfa_activation_hash',
+        'admin_mfa_activation_expires_at',
+        'admin_mfa_version',
     ];
 
     /**
@@ -55,8 +66,50 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
             'password' => 'hashed',
+            'admin_mfa_secret' => 'encrypted',
+            'admin_mfa_recovery_codes' => 'array',
+            'admin_mfa_last_step' => 'integer',
+            'admin_mfa_confirmed_at' => 'datetime',
+            'admin_mfa_activation_expires_at' => 'datetime',
+            'admin_mfa_version' => 'integer',
         ];
+    }
+
+    public function usesPhoneAccess(): bool
+    {
+        return $this->role === 'client' && $this->email === null;
+    }
+
+    public function hasVerifiedContact(): bool
+    {
+        return $this->usesPhoneAccess() ? $this->phone_verified_at !== null : $this->hasVerifiedEmail();
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        if ($this->email === null) {
+            return;
+        }
+        $this->notify((new VerifyAccountEmail)->locale($this->accountMailLocale()));
+    }
+
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify((new ResetPassword($token))->locale($this->accountMailLocale()));
+    }
+
+    private function accountMailLocale(): string
+    {
+        $request = request();
+        if (! $request->hasSession() || $request->session()->get('locale') !== 'en') {
+            return 'fr';
+        }
+
+        $actor = $request->user();
+
+        return $actor === null || $this->is($actor) ? 'en' : 'fr';
     }
 
     protected static function booted(): void
@@ -64,6 +117,42 @@ class User extends Authenticatable implements MustVerifyEmail
         static::creating(function (self $user): void {
             if (!$user->referral_code) {
                 $user->referral_code = self::generateUniqueReferralCode();
+            }
+        });
+
+        static::saving(function (self $user): void {
+            if ($user->isDirty(['phone', 'role', 'email'])) {
+                if ($user->role === 'client' && ($user->isDirty(['phone', 'role']) || $user->usesPhoneAccess())) {
+                    ClientPhone::reserve($user);
+                } elseif ($user->role !== 'client') {
+                    $user->client_phone_key = null;
+                }
+                if ($user->exists) {
+                    $user->phone_verified_at = null;
+                    if ($user->isDirty('email')) {
+                        $user->email_verified_at = null;
+                    }
+                    if ($user->usesPhoneAccess() || $user->getOriginal('email') === null) {
+                        $user->remember_token = Str::random(60);
+                    }
+                }
+            }
+            if ($user->exists && $user->isDirty(['role', 'status', 'email'])
+                && ($user->requiresProfessionalLoginCode() || in_array(self::normalizeRoleName($user->getOriginal('role')), self::professionalRoles(), true))) {
+                $user->admin_mfa_version = (int) $user->admin_mfa_version + 1;
+                $user->admin_mfa_activation_hash = null;
+                $user->admin_mfa_activation_expires_at = null;
+                if ($user->isDirty('email')) {
+                    $user->email_verified_at = null;
+                }
+            }
+
+            if ($user->role === 'commercial' && ! $user->commercial_code) {
+                do {
+                    $code = 'LIB-'.Str::upper(Str::random(8));
+                } while (self::withTrashed()->where('commercial_code', $code)->exists());
+
+                $user->commercial_code = $code;
             }
         });
 
@@ -92,6 +181,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function client(): HasOne
     {
         return $this->hasOne(Client::class);
+    }
+
+    public function approvedCommercialSubmission(): HasOne
+    {
+        return $this->hasOne(CommercialClientSubmission::class, 'client_id')->whereNotNull('approved_at');
     }
 
     public function tickets(): HasMany
@@ -132,8 +226,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public function activeSubscription(): HasOne
     {
         return $this->hasOne(Subscription::class)
-            ->whereIn('status', ['active', 'trialing'])
-            ->latestOfMany('started_at');
+            ->ofMany(['started_at' => 'max', 'id' => 'max'], fn ($query) => $query->whereIn('status', ['active', 'trialing']));
     }
 
     public function sponsorships(): HasMany
@@ -194,6 +287,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasAppRole('partner');
     }
 
+    public function isCommercialUser(): bool
+    {
+        return $this->primaryRole() === 'commercial';
+    }
+
     public function isClientPortalUser(): bool
     {
         return $this->hasAnyAppRole(self::clientPortalRoles());
@@ -219,6 +317,17 @@ class User extends Authenticatable implements MustVerifyEmail
     public static function backofficeRoles(): array
     {
         return ['admin', 'prestataire', 'collaborateur'];
+    }
+
+    /** @return list<string> */
+    public static function professionalRoles(): array
+    {
+        return [...self::backofficeRoles(), 'commercial', 'partner'];
+    }
+
+    public function requiresProfessionalLoginCode(): bool
+    {
+        return $this->hasAnyAppRole(self::professionalRoles());
     }
 
     /**
@@ -257,6 +366,10 @@ class User extends Authenticatable implements MustVerifyEmail
             return 'partner.dashboard';
         }
 
+        if ($this->isCommercialUser()) {
+            return 'commercial.dashboard';
+        }
+
         if ($this->hasAppRole('client')) {
             return 'client.dashboard';
         }
@@ -268,12 +381,13 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->isBackofficeUser()
             || $this->isPartnerUser()
+            || $this->isCommercialUser()
             || $this->hasAppRole('client');
     }
 
     public function panelLayoutView(): string
     {
-        return $this->isBackofficeUser() ? 'layouts.admin' : 'layouts.client';
+        return ($this->isBackofficeUser() || $this->isCommercialUser()) ? 'layouts.admin' : 'layouts.client';
     }
 
     public function syncAppRole(?string $role = null): void

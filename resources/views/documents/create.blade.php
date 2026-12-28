@@ -30,12 +30,17 @@
         </div>
     </div>
 
+    @php
+        $requestedVehicleId = old('vehicle_id', $parentDocument->vehicle_id ?? request('vehicle_id'));
+        $selectedVehicleId = is_scalar($requestedVehicleId) && $vehicles->contains(fn ($vehicle) => (string) $vehicle->id === (string) $requestedVehicleId)
+            ? (string) $requestedVehicleId : '';
+    @endphp
     <div class="row" x-data="{ 
         title: @js(old('title', '')), 
         start_date: @js(old('start_date', '')), 
         expiry_date: @js(old('expiry_date', '')), 
         type: @js(old('type', $parentDocument->type ?? '')),
-        vehicle_id: @js(old('vehicle_id', $parentDocument->vehicle_id ?? request('vehicle_id', ''))),
+        vehicle_id: @js($selectedVehicleId),
         @if(isset($parentDocument))
             vehicleType: @js($parentDocument->vehicle->type_vehicule ?? ''),
             vehicleImmatriculation: @js(strtoupper($parentDocument->vehicle->immatriculation ?? '')),
@@ -140,7 +145,7 @@
                                             class="form-select {{ $errors->has('vehicle_id') ? 'is-invalid' : '' }}">
                                         <option value="">{{ __('Sélectionner un véhicule…') }}</option>
                                         @foreach($vehicles as $vehicle)
-                                            <option value="{{ $vehicle->id }}">
+                                            <option value="{{ $vehicle->id }}" @selected($selectedVehicleId === (string) $vehicle->id)>
                                                 {{ strtoupper($vehicle->immatriculation) }} — {{ $vehicle->make }} {{ $vehicle->model }}
                                             </option>
                                         @endforeach

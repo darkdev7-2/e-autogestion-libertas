@@ -3,72 +3,67 @@
 namespace App\Http\Controllers\Partner;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreServiceQuoteRequest;
 use App\Models\ServiceRequest;
+use App\Models\User;
+use App\Models\Vehicle;
 use App\Services\RequestService;
+use App\Support\PartnerRequestQueue;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class RequestController extends Controller
 {
-    public function __construct(
-        protected RequestService $requestService
-    ) {}
+    public function __construct(private readonly RequestService $requestService) {}
 
-    public function index()
+    public function index(Request $request, PartnerRequestQueue $queue): View
     {
-        $this->authorize('viewAny', ServiceRequest::class);
+        $this->authorize('viewPartnerDashboard', User::class);
 
-        $partner = auth()->user();
-        $assignedVehicleIds = $partner->assignedVehicles()->pluck('vehicles.id');
+        $filters = $request->validate([
+            'stage' => ['nullable', Rule::in(PartnerRequestQueue::FILTERS)],
+            'search' => ['nullable', 'string', 'max:120'],
+            'type_vehicule' => ['nullable', 'string', Rule::in(array_keys(Vehicle::TYPES))],
+        ]);
+        $partner = $request->user();
+        $stage = $filters['stage'] ?? 'all';
+        $search = trim($filters['search'] ?? '');
+        $vehicleType = $filters['type_vehicule'] ?? null;
 
-        $requests = ServiceRequest::with(['client', 'vehicle', 'partner', 'publicServiceRequest'])
-            ->where(function ($query) use ($partner, $assignedVehicleIds) {
-                $query->where('partner_id', $partner->id);
-
-                if ($assignedVehicleIds->isNotEmpty()) {
-                    $query->orWhere(function ($unassignedQuery) use ($assignedVehicleIds) {
-                        $unassignedQuery
-                            ->whereNull('partner_id')
-                            ->whereIn('vehicle_id', $assignedVehicleIds);
-                    });
-                }
-            })
-            ->latest()
-            ->get();
-
-        return view('partner.requests.index', compact('requests'));
+        return view('partner.requests.index', [
+            'requests' => $queue->requests($partner, $stage, $search, $vehicleType)
+                ->paginate(config('libertas.admin_list_per_page'))->withQueryString(),
+            'counts' => $queue->counts($partner, $search, $vehicleType),
+            'stage' => $stage,
+            'search' => $search,
+            'vehicleType' => $vehicleType,
+            'activeFilters' => array_filter(['search' => $search, 'type_vehicule' => $vehicleType], fn ($value) => filled($value)),
+        ]);
     }
 
-    public function show(ServiceRequest $serviceRequest)
+    public function show(ServiceRequest $serviceRequest): View
     {
         $this->authorize('view', $serviceRequest);
 
-        $serviceRequest->loadMissing(['client', 'vehicle', 'partner', 'publicServiceRequest']);
+        $serviceRequest->loadMissing(['client', 'vehicle', 'publicServiceRequest']);
+
         return view('partner.requests.show', compact('serviceRequest'));
     }
 
-    public function quote(StoreServiceQuoteRequest $request, ServiceRequest $serviceRequest)
+    public function start(Request $request, ServiceRequest $serviceRequest): RedirectResponse
     {
-        $this->authorize('quote', $serviceRequest);
+        $this->requestService->startPartnerWork($serviceRequest, $request->user());
 
-        $this->requestService->provideQuote(
-            $serviceRequest,
-            auth()->user(),
-            (float) $request->validated('amount'),
-        );
-
-        $message = $serviceRequest->isGuestRequest()
-            ? __('Devis enregistré. L’équipe AutoSûr pourra ensuite partager le lien public de paiement.')
-            : __('Devis envoyé au client avec succès.');
-
-        return redirect()->route('partner.requests.show', $serviceRequest)->with('success', $message);
+        return redirect()->route('partner.requests.show', $serviceRequest)
+            ->with('success', __('partner_requests.started_notice'));
     }
 
-    public function complete(ServiceRequest $serviceRequest)
+    public function complete(Request $request, ServiceRequest $serviceRequest): RedirectResponse
     {
-        $this->authorize('complete', $serviceRequest);
+        $this->requestService->completeRequest($serviceRequest, $request->user());
 
-        $this->requestService->completeRequest($serviceRequest, auth()->user());
-
-        return redirect()->route('partner.requests.show', $serviceRequest)->with('success', __('Prestation marquée comme terminée.'));
+        return redirect()->route('partner.requests.show', $serviceRequest)
+            ->with('success', __('Prestation marquée comme terminée.'));
     }
 }

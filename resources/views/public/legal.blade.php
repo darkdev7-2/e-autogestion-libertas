@@ -1,7 +1,7 @@
 @extends('layouts.public')
 
-@section('title', __('Mentions légales — Autosûr'))
-@section('meta_description', __('Consultez les mentions légales de Autosûr, éditrice de la plateforme myautosur.bj.'))
+@section('title', __('seo.legal.title'))
+@section('meta_description', __('seo.legal.description'))
 
 @section('content')
 

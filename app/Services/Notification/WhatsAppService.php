@@ -5,7 +5,6 @@ namespace App\Services\Notification;
 use App\Interfaces\WhatsAppServiceInterface;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use App\Models\Setting;
 
 class WhatsAppService implements WhatsAppServiceInterface
 {
@@ -13,11 +12,12 @@ class WhatsAppService implements WhatsAppServiceInterface
     protected mixed $token;
     protected mixed $version;
 
-    public function __construct()
+    public function __construct(MessagingConfiguration $configuration)
     {
-        $this->phoneId = Setting::get('notification.whatsapp.phone_id');
-        $this->token = Setting::get('notification.whatsapp.token');
-        $this->version = 'v17.0';
+        $profile = $configuration->whatsapp();
+        $this->phoneId = $profile['whatsapp_phone_id'];
+        $this->token = $profile['whatsapp_token'];
+        $this->version = config('services.meta_whatsapp.api_version');
     }
 
     public function send(string $to, string $message): bool

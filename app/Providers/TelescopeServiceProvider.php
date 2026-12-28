@@ -21,6 +21,12 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
         $isLocal = $this->app->environment('local');
 
         Telescope::filter(function (IncomingEntry $entry) use ($isLocal) {
+            if ($entry->type === 'client_request' && in_array(parse_url($entry->content['uri'] ?? '', PHP_URL_HOST), [
+                'api.fedapay.com', 'sandbox-api.fedapay.com', 'api.twilio.com', 'graph.facebook.com',
+            ], true)) {
+                return false;
+            }
+
             return $isLocal ||
                    $entry->isReportableException() ||
                    $entry->isFailedRequest() ||
@@ -35,6 +41,12 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
      */
     protected function hideSensitiveRequestDetails(): void
     {
+        Telescope::hideRequestParameters([
+            ...\App\Services\Gateways\FedaPayConfiguration::SECRET_INPUTS,
+            ...\App\Services\Notification\MessagingConfiguration::SECRET_INPUTS,
+        ]);
+        Telescope::hideRequestHeaders(['x-fedapay-signature', 'authorization']);
+
         if ($this->app->environment('local')) {
             return;
         }

@@ -1,236 +1,200 @@
 @extends('layouts.admin')
 
+@section('uses-edit-dialog', 'yes')
 @section('header', __('Utilisateurs & rôles'))
 
 @section('breadcrumb')
     <x-breadcrumb :items="[['label' => __('Utilisateurs & rôles')]]" />
 @endsection
 
+@section('page-actions')
+    @can('create', \App\Models\User::class)
+        <a href="{{ route('admin.users.create') }}" class="btn btn-primary">
+            <i class="bi bi-person-plus" aria-hidden="true"></i> {{ __('Nouvel utilisateur') }}
+        </a>
+    @endcan
+@endsection
+
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-user-access.css') }}?v={{ filemtime(public_path('assets/css/admin-user-access.css')) }}">
+@endpush
+
 @section('content')
     @php
-        $visibleUsers = $users->getCollection();
-        $backofficeCount = $visibleUsers->filter(fn ($user) => in_array($user->primaryRole(), ['admin', 'prestataire', 'collaborateur'], true))->count();
-        $clientCount = $visibleUsers->filter(fn ($user) => $user->primaryRole() === 'client')->count();
-        $partnerCount = $visibleUsers->filter(fn ($user) => $user->primaryRole() === 'partner')->count();
+        $roleLabels = [
+            'admin' => __('Administrateur'),
+            'prestataire' => __('Prestataire'),
+            'collaborateur' => __('Collaborateur'),
+            'commercial' => __('commercial.role'),
+            'partner' => __('Partenaire'),
+            'client' => __('Client'),
+        ];
+        $statusLabels = ['active' => __('Actif'), 'inactive' => __('Inactif')];
+        $shortcuts = [
+            ['total', __('Tous les comptes'), 'people', null],
+            ['active', __('Comptes actifs'), 'person-check', 'active'],
+            ['inactive', __('Comptes inactifs'), 'person-dash', 'inactive'],
+        ];
+        $activeFilters = array_filter($filters, fn ($value) => filled($value));
+        $baseFilters = \Illuminate\Support\Arr::only($activeFilters, ['search', 'role']);
+        $currentStatus = $activeFilters['status'] ?? null;
+        $listContext = $activeFilters + ($users->currentPage() > 1 ? ['page' => $users->currentPage()] : []);
+        $timezone = config('libertas.timezone_display');
     @endphp
 
-    @if(session('success'))
-        <x-ui.flash class="mb-4" type="success" :message="session('success')" />
-    @endif
-
-    {{-- Toolbar --}}
-    <div class="card border-0 shadow-sm autosur-toolbar-card mb-4">
-        <div class="card-body">
-            <div class="row g-3 align-items-center">
-                <div class="col-lg-7">
-                    <p class="text-uppercase small fw-bold text-primary mb-1">{{ __('Gestion des accès') }}</p>
-                    <h4 class="fw-bold text-dark mb-1">{{ __('Utilisateurs & rôles') }}</h4>
-                    <p class="text-muted small mb-0">
-                        {{ __('Total base de données : :count utilisateurs', ['count' => $users->total()]) }}
-                    </p>
-                </div>
-                <div class="col-lg-5 text-lg-end">
-                    @can('create', \App\Models\User::class)
-                        <a href="{{ route('admin.users.create') }}" class="btn btn-primary fw-bold">
-                            <i class="bi bi-person-plus-fill me-1"></i>{{ __('Nouvel utilisateur') }}
-                        </a>
-                    @endcan
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- KPIs --}}
-    <div class="row g-4 mb-4">
-        <div class="col-sm-6 col-xl-3">
-            <div class="p-3 bg-primary bg-opacity-10 rounded-4 h-100 d-flex align-items-center">
-                <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3 shadow-sm" style="width: 48px; height: 48px;">
-                    <i class="bi bi-people-fill fs-5"></i>
-                </div>
-                <div>
-                    <h3 class="fw-bold text-dark mb-0 lh-1">{{ $visibleUsers->count() }}</h3>
-                    <div class="text-muted small text-uppercase fw-semibold mt-1">{{ __('Affichés') }}</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-3">
-            <div class="p-3 bg-dark bg-opacity-10 rounded-4 h-100 d-flex align-items-center">
-                <div class="bg-dark text-white rounded-circle d-flex align-items-center justify-content-center me-3 shadow-sm" style="width: 48px; height: 48px;">
-                    <i class="bi bi-briefcase-fill fs-5"></i>
-                </div>
-                <div>
-                    <h3 class="fw-bold text-dark mb-0 lh-1">{{ $backofficeCount }}</h3>
-                    <div class="text-muted small text-uppercase fw-semibold mt-1">{{ __('Back-office') }}</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-3">
-            <div class="p-3 bg-success bg-opacity-10 rounded-4 h-100 d-flex align-items-center">
-                <div class="bg-success text-white rounded-circle d-flex align-items-center justify-content-center me-3 shadow-sm" style="width: 48px; height: 48px;">
-                    <i class="bi bi-person-vcard-fill fs-5"></i>
-                </div>
-                <div>
-                    <h3 class="fw-bold text-dark mb-0 lh-1">{{ $clientCount }}</h3>
-                    <div class="text-muted small text-uppercase fw-semibold mt-1">{{ __('Clients') }}</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-3">
-            <div class="p-3 bg-warning bg-opacity-10 rounded-4 h-100 d-flex align-items-center">
-                <div class="bg-warning text-dark rounded-circle d-flex align-items-center justify-content-center me-3 shadow-sm" style="width: 48px; height: 48px;">
-                    <i class="bi bi-building-fill-gear fs-5"></i>
-                </div>
-                <div>
-                    <h3 class="fw-bold text-dark mb-0 lh-1">{{ $partnerCount }}</h3>
-                    <div class="text-muted small text-uppercase fw-semibold mt-1">{{ __('Partenaires') }}</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Filtres --}}
-    <div class="card content-card border-0 shadow-sm mb-4">
-        <div class="card-body p-4">
-            <form action="{{ route('admin.users.index') }}" method="GET" class="row g-3 align-items-end">
-                <div class="col-xl-5">
-                    <label for="search" class="form-label small fw-bold text-muted text-uppercase mb-1">{{ __('Recherche') }}</label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-search"></i></span>
-                        <input
-                            type="text"
-                            name="search"
-                            id="search"
-                            value="{{ request('search') }}"
-                            placeholder="{{ __('Rechercher par nom, email...') }}"
-                            class="form-control border-start-0 ps-0"
-                        >
-                    </div>
-                </div>
-
-                <div class="col-md-5 col-xl-4">
-                    <label for="role" class="form-label small fw-bold text-muted text-uppercase mb-1">{{ __('Filtrer par Rôle') }}</label>
-                    <select name="role" id="role" class="form-select fw-medium">
-                        <option value="">{{ __('Tous les rôles') }}</option>
-                        <option value="admin" @selected(request('role') === 'admin')>{{ __('Administrateur') }}</option>
-                        <option value="prestataire" @selected(request('role') === 'prestataire')>{{ __('Prestataire') }}</option>
-                        <option value="collaborateur" @selected(request('role') === 'collaborateur')>{{ __('Collaborateur') }}</option>
-                        <option value="partner" @selected(request('role') === 'partner')>{{ __('Partenaire') }}</option>
-                        <option value="client" @selected(request('role') === 'client')>{{ __('Client') }}</option>
-                    </select>
-                </div>
-
-                <div class="col-md-7 col-xl-3 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary fw-bold flex-fill">
-                        <i class="bi bi-funnel me-1"></i>{{ __('Appliquer') }}
-                    </button>
-                    @if(request()->hasAny(['search', 'role']))
-                        <a href="{{ route('admin.users.index') }}" class="btn btn-light border fw-bold" title="{{ __('Réinitialiser les filtres') }}">
-                            <i class="bi bi-x-circle text-muted"></i>
-                        </a>
-                    @endif
-                </div>
-            </form>
-        </div>
-    </div>
-
-    {{-- Liste des Utilisateurs --}}
-    <div class="card content-card table-card border-0 shadow-sm">
-        <div class="card-header autosur-section-head bg-white border-bottom-0 pt-4 pb-2 px-4 d-flex align-items-center justify-content-between">
-            <h5 class="card-title fw-bold mb-0"><i class="bi bi-people text-secondary me-2"></i>{{ __('Liste des utilisateurs') }}</h5>
-            <span class="badge text-bg-light text-dark border">{{ $users->total() }}</span>
-        </div>
-
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th class="px-4 text-uppercase small text-muted">{{ __('Utilisateur') }}</th>
-                        <th class="text-uppercase small text-muted">{{ __('Email') }}</th>
-                        <th class="text-uppercase small text-muted">{{ __('Rôle') }}</th>
-                        <th class="text-uppercase small text-muted">{{ __('Inscrit le') }}</th>
-                        <th class="px-4 text-uppercase small text-muted text-end">{{ __('Actions') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($users as $user)
-                        @php
-                            $role = $user->primaryRole();
-
-                            [$avatarClass, $roleLabel, $badgeClass] = match ($role) {
-                                'admin'         => ['avatar-admin', __('Administrateur'), 'text-bg-primary'],
-                                'prestataire'   => ['avatar-prestataire', __('Prestataire'), 'text-bg-warning text-dark'],
-                                'collaborateur' => ['avatar-collaborateur', __('Collaborateur'), 'text-bg-dark'],
-                                'partner'       => ['avatar-partner', __('Partenaire'), 'text-bg-success'],
-                                default         => ['avatar-client', __('Client'), 'text-bg-secondary'],
-                            };
-                        @endphp
-                        <tr>
-                            <td class="px-4">
-                                <div class="d-flex align-items-center gap-3">
-                                    <span class="admin-avatar shadow-sm {{ $avatarClass }}">
-                                        {{ strtoupper(substr($user->name, 0, 2)) }}
-                                    </span>
-                                    <span class="fw-semibold text-dark text-truncate" style="max-width: 180px;" title="{{ $user->name }}">{{ $user->name }}</span>
-                                </div>
-                            </td>
-                            <td>
-                                <span class="text-muted fw-medium text-truncate d-inline-block" style="max-width: 220px;" title="{{ $user->email }}">{{ $user->email }}</span>
-                            </td>
-                            <td>
-                                <span class="badge {{ $badgeClass }}">{{ $roleLabel }}</span>
-                            </td>
-                            <td>
-                                <div class="fw-medium text-dark">{{ $user->created_at->format('d/m/Y') }}</div>
-                                <div class="text-muted small">{{ $user->created_at->diffForHumans() }}</div>
-                            </td>
-                            <td class="px-4 text-end">
-                                <div class="d-inline-flex gap-2">
-                                    @can('update', $user)
-                                        <a
-                                            href="{{ route('admin.users.edit', $user->id) }}"
-                                            title="{{ __('Modifier') }}"
-                                            class="btn btn-outline-warning btn-sm fw-bold"
-                                        >
-                                            <i class="bi bi-pencil-square"></i>
-                                        </a>
-                                    @endcan
-                                    @can('delete', $user)
-                                        <form
-                                            action="{{ route('admin.users.destroy', $user->id) }}"
-                                            method="POST"
-                                            class="d-inline-block"
-                                            onsubmit="return confirm('{{ __('Supprimer définitivement cet utilisateur ?') }}');"
-                                        >
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" title="{{ __('Supprimer') }}" class="btn btn-outline-danger btn-sm fw-bold">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        </form>
-                                    @endcan
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="py-5 text-center">
-                                <x-ui.empty-state
-                                    class="py-2"
-                                    :title="__('Aucun utilisateur trouvé')"
-                                    :description="__('Modifiez vos filtres ou créez un nouvel utilisateur.')"
-                                    icon="bi-person-x"
-                                />
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        @if($users->hasPages())
-            <div class="card-footer bg-white pt-4 pb-3">
-                {{ $users->withQueryString()->links() }}
-            </div>
+    <div class="user-access-workspace">
+        @if(session('success'))
+            <x-ui.flash class="mb-3" type="success" :message="session('success')" />
         @endif
+
+        <nav class="user-access-shortcuts" aria-label="{{ __('Filtres rapides des comptes') }}">
+            @foreach($shortcuts as [$key, $label, $icon, $status])
+                <a href="{{ route('admin.users.index', $baseFilters + ($status ? ['status' => $status] : [])) }}"
+                   class="admin-card user-access-shortcut"
+                   @if($currentStatus === $status) aria-current="true" @endif>
+                    <span class="admin-record-icon"><i class="bi bi-{{ $icon }}" aria-hidden="true"></i></span>
+                    <span>{{ $label }}</span>
+                    <strong>{{ number_format($overview[$key], 0, '', ' ') }}</strong>
+                </a>
+            @endforeach
+        </nav>
+
+        <x-admin.table-panel :label="__('Liste des utilisateurs')" :paginator="$users">
+            <x-slot:filters>
+                <form action="{{ route('admin.users.index') }}" method="GET" class="admin-list-filters user-access-filters"
+                      role="search" aria-label="{{ __('Rechercher un compte') }}">
+                    <div class="admin-list-field admin-list-search">
+                        <label for="user-search" class="form-label">{{ __('Recherche') }}</label>
+                        <input id="user-search" name="search" type="search" class="form-control" maxlength="255"
+                               value="{{ $filters['search'] ?? '' }}" placeholder="{{ __('Nom, e-mail ou téléphone') }}">
+                    </div>
+
+                    <div class="admin-list-field">
+                        <label for="user-role" class="form-label">{{ __('Rôle') }}</label>
+                        <select id="user-role" name="role" class="form-select">
+                            <option value="">{{ __('Tous les rôles') }}</option>
+                            @foreach($roleLabels as $role => $label)
+                                <option value="{{ $role }}" @selected(($filters['role'] ?? null) === $role)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="admin-list-field">
+                        <label for="user-status" class="form-label">{{ __('État du compte') }}</label>
+                        <select id="user-status" name="status" class="form-select">
+                            <option value="">{{ __('Tous les états') }}</option>
+                            @foreach($statusLabels as $status => $label)
+                                <option value="{{ $status }}" @selected($currentStatus === $status)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="admin-filter-actions">
+                        <button type="submit" class="btn btn-primary">{{ __('Appliquer') }}</button>
+                        @if($activeFilters)
+                            <a href="{{ route('admin.users.index') }}" class="btn btn-outline-secondary">{{ __('Réinitialiser') }}</a>
+                        @endif
+                    </div>
+                </form>
+            </x-slot:filters>
+
+            @if($users->isEmpty())
+                <x-ui.empty-state class="admin-record-empty" icon="bi-person-x"
+                    :title="$activeFilters ? __('Aucun compte ne correspond aux filtres.') : __('Aucun utilisateur trouvé')" />
+            @else
+                <p class="user-access-count">{{ __('Résultats') }} · {{ number_format($users->total(), 0, '', ' ') }}</p>
+                <table class="table admin-table align-middle mb-0 user-access-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{ __('Compte') }}</th>
+                            <th scope="col">{{ __('Rôle') }}</th>
+                            <th scope="col">{{ __('Accès') }}</th>
+                            <th scope="col" class="text-end">{{ __('Actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($users as $user)
+                            @php
+                                $role = $user->primaryRole();
+                                $active = $user->isActive();
+                                $self = auth()->user()->is($user);
+                                $registered = $user->created_at?->timezone($timezone);
+                            @endphp
+                            <tr>
+                                <td>
+                                    <div class="user-access-identity">
+                                        <span class="admin-record-icon user-access-initials" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 2)) }}</span>
+                                        <div>
+                                            <div class="user-access-name">
+                                                <strong>{{ $user->name }}</strong>
+                                                @if($self)<small>{{ __('Votre compte') }}</small>@endif
+                                            </div>
+                                            <div class="user-access-meta">{{ $user->email }}</div>
+                                            @if($user->phone || $registered)
+                                                <div class="user-access-meta">
+                                                    @if($user->phone){{ $user->phone }}@endif
+                                                    @if($user->phone && $registered) · @endif
+                                                    @if($registered)
+                                                        {{ __('Inscrit le') }}
+                                                        <time datetime="{{ $registered->toIso8601String() }}">{{ $registered->format('d/m/Y') }}</time>
+                                                    @endif
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <x-ui.badge :status="$role === 'admin' ? 'primary' : 'default'"
+                                        :label="$roleLabels[$role] ?? __('Rôle indisponible')" />
+                                </td>
+                                <td>
+                                    <x-ui.badge :status="$active ? 'active' : 'secondary'"
+                                        :label="$statusLabels[$active ? 'active' : 'inactive']" />
+                                    @if($active && $role === 'client' && !$user->hasVerifiedContact())
+                                        <div class="user-access-meta user-access-email-pending">{{ $user->usesPhoneAccess() ? __('client_phone.pending') : __('E-mail à confirmer') }}</div>
+                                    @endif
+                                </td>
+                                <td class="text-end">
+                                    <div class="admin-cell-actions user-access-actions">
+                                        @can('update', $user)
+                                            <a href="{{ route('admin.users.edit', $user) }}" data-admin-edit aria-haspopup="dialog"
+                                               class="btn btn-sm btn-outline-primary" aria-label="{{ __('Modifier :name', ['name' => $user->name]) }}">
+                                                <i class="bi bi-pencil" aria-hidden="true"></i> {{ __('Modifier') }}
+                                            </a>
+                                        @endcan
+                                        @can('toggleStatus', $user)
+                                            <x-admin.list-action :action="route($role === 'client' ? 'admin.clients.lifecycle.update' : 'admin.users.toggle-status', $user)"
+                                                method="PATCH" variant="outline-secondary"
+                                                :label="$active ? __('Désactiver') : __('Réactiver')"
+                                                :confirmation="$active ? __('Désactiver ce compte utilisateur ?') : __('Réactiver ce compte utilisateur ?')"
+                                                :icon="$active ? 'bi-pause-circle' : 'bi-play-circle'">
+                                                @if($role === 'client')
+                                                    <input type="hidden" name="action" value="{{ $active ? 'suspend' : 'reactivate' }}">
+                                                @else
+                                                    <input type="hidden" name="status" value="{{ $active ? 'inactive' : 'active' }}">
+                                                @endif
+                                            </x-admin.list-action>
+                                        @endcan
+                                        @can('delete', $user)
+                                            <details class="user-access-more">
+                                                <summary class="btn btn-sm btn-outline-secondary">
+                                                    {{ __('Plus') }} <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                                                </summary>
+                                                <div class="user-access-delete">
+                                                    <x-admin.list-action :action="route('admin.users.destroy', ['user' => $user, 'from_list' => 1] + $listContext)"
+                                                        :label="__('Supprimer')"
+                                                        :confirmation="__('Supprimer ce compte et les véhicules qui lui appartiennent ?')"
+                                                        icon="bi-trash" />
+                                                </div>
+                                            </details>
+                                        @endcan
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+        </x-admin.table-panel>
     </div>
 @endsection

@@ -1,0 +1,84 @@
+.public-request-top,
+.public-request-body {
+    display: grid;
+    align-items: start;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.public-request-overview {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.public-request-overview > section + section {
+    border-inline-start: 1px solid var(--admin-border);
+}
+
+.public-request-overview h2 {
+    margin-bottom: .625rem;
+}
+
+.public-request-overview a {
+    color: var(--admin-link);
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: .15em;
+}
+
+.public-request-top h2 .admin-record-icon {
+    flex: 0 0 2rem;
+}
+
+.public-request-wide {
+    grid-column: 1 / -1;
+}
+
+.public-request-conversion > summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 42px;
+}
+
+.public-request-conversion[open] > summary {
+    color: var(--admin-link);
+    background: var(--admin-tint);
+}
+
+.public-request-conversion[open] > summary > i {
+    transform: rotate(180deg);
+}
+
+.public-request-conversion > form {
+    margin-top: 1rem;
+}
+
+@container (min-width: 44rem) {
+    .public-request-top-with-action,
+    .public-request-body:has(> section + section) {
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+}
+
+@container (max-width: 25rem) {
+    .public-request-overview h2 {
+        gap: .375rem;
+        font-size: .9375rem;
+    }
+
+    .public-request-top h2 .admin-record-icon {
+        flex-basis: 1.5rem;
+        width: 1.5rem;
+        height: 1.5rem;
+    }
+
+    .public-request-overview {
+        font-size: .875rem;
+    }
+
+    .public-request-conversion > summary {
+        width: 100%;
+    }
+}

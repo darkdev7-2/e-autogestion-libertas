@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Setting;
 use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionPlanBenefit;
@@ -12,10 +13,34 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 class SubscriptionService
 {
+    private const SALES_ENABLED_SETTING = 'subscriptions.sales_enabled';
+
+    public function salesEnabled(): bool
+    {
+        return Setting::query()->where('key', self::SALES_ENABLED_SETTING)->value('value') !== '0';
+    }
+
+    public function setSalesEnabled(bool $enabled): void
+    {
+        Setting::set(self::SALES_ENABLED_SETTING, $enabled ? '1' : '0', 'subscriptions', 'boolean');
+    }
+
+    public function salesEnabledInTransaction(): bool
+    {
+        Setting::query()->firstOrCreate(
+            ['key' => self::SALES_ENABLED_SETTING],
+            ['value' => '1', 'group' => 'subscriptions', 'type' => 'boolean'],
+        );
+
+        // A concurrent pause waits for the trial or payment already being created to finish.
+        return Setting::query()->where('key', self::SALES_ENABLED_SETTING)->sharedLock()->value('value') !== '0';
+    }
+
     /**
      * @return array<int, array<string, mixed>>
      */
@@ -40,6 +65,7 @@ class SubscriptionService
                     'summary' => $plan['summary'],
                     'benefits' => $plan['benefits'],
                     'price_label' => $offer['price_label'],
+                    'vehicle_limit' => $this->vehicleLimitForPlan($planCode),
                     'billing_note' => $offer['billing_note'],
                     'checkout_mode' => $offer['checkout_mode'],
                     'is_base_current' => $isBaseCurrent,
@@ -53,6 +79,15 @@ class SubscriptionService
             })
             ->values()
             ->all();
+    }
+
+    public function vehicleLimitForPlan(string $code): ?int
+    {
+        return match ($code) {
+            'starter' => (int) config('libertas.starter_included_vehicles'),
+            'pro' => (int) config('libertas.pro_included_vehicles'),
+            default => null,
+        };
     }
 
     /**
@@ -201,7 +236,7 @@ class SubscriptionService
             ->all();
     }
 
-    public function paginateClientsForAdmin(?string $search = null): LengthAwarePaginator
+    public function paginateClientsForAdmin(?string $search = null, ?string $plan = null): LengthAwarePaginator
     {
         $query = User::query()
             ->where('role', 'client')
@@ -218,7 +253,13 @@ class SubscriptionService
             });
         }
 
-        return $query->paginate(12)->withQueryString();
+        if ($plan === 'unassigned') {
+            $query->whereDoesntHave('activeSubscription');
+        } elseif ($plan !== null) {
+            $query->whereHas('activeSubscription', fn ($subscription) => $subscription->where('subscriptions.plan', $plan));
+        }
+
+        return $query->orderBy('id')->paginate(config('libertas.admin_list_per_page'))->withQueryString();
     }
 
     /**
@@ -274,26 +315,31 @@ class SubscriptionService
 
         return DB::transaction(function () use ($user, $plan, $plans, $source, $applyTrialRules): Subscription {
             $now = now();
+            User::withTrashed()->lockForUpdate()->findOrFail($user->id);
             $current = $user->subscriptions()
                 ->whereIn('status', ['active', 'trialing'])
                 ->latest('started_at')
+                ->orderByDesc('id')
+                ->lockForUpdate()
                 ->first();
 
-            if ($current instanceof Subscription && $current->plan === $plan && $current->isActive()) {
-                return $current;
+            if ($current instanceof Subscription && $current->isActive()) {
+                $canReuse = $current->plan === $plan && ($applyTrialRules || ! $current->isTrialing());
+                if ($canReuse || $source === 'auto_default') {
+                    return $current;
+                }
             }
 
             $carriedRewards = is_array($current?->metadata['earned_rewards'] ?? null)
                 ? array_values($current->metadata['earned_rewards'])
                 : [];
 
-            $user->subscriptions()
-                ->whereIn('status', ['active', 'trialing'])
-                ->update([
-                    'status' => 'expired',
-                    'ends_at' => $now,
-                    'updated_at' => $now,
-                ]);
+            $openSubscriptions = $user->subscriptions()->whereIn('status', ['active', 'trialing']);
+            $expiration = ['status' => 'expired', 'updated_at' => $now];
+            (clone $openSubscriptions)
+                ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', $now))
+                ->update($expiration + ['ends_at' => $now]);
+            $openSubscriptions->update($expiration);
 
             $trialDays = $plans[$plan]['trial_days'];
             $trialEndsAt = $applyTrialRules && $trialDays > 0 ? $now->copy()->addDays($trialDays) : null;
@@ -317,12 +363,9 @@ class SubscriptionService
 
     public function ensureCurrentForUser(User $user): Subscription
     {
-        $current = $user->subscriptions()
-            ->whereIn('status', ['active', 'trialing'])
-            ->latest('started_at')
-            ->first();
+        $current = $user->activeSubscription()->first();
 
-        if ($current instanceof Subscription) {
+        if ($current instanceof Subscription && $current->isActive()) {
             return $current;
         }
 
@@ -340,13 +383,18 @@ class SubscriptionService
     public function rewardSnapshotForUser(User $user): array
     {
         $subscription = $this->ensureCurrentForUser($user);
-        $plan = $this->plans()[$subscription->plan] ?? $this->defaultPlans()['starter'];
-        $rewards = $this->structuredRewardsForPlan($plan);
+
+        return $this->referralRewardSnapshotForPlan($subscription->plan);
+    }
+
+    public function referralRewardSnapshotForPlan(string $planCode): array
+    {
+        $plan = $this->plans()[$planCode] ?? $this->defaultPlans()['starter'];
 
         return [
-            'plan' => $subscription->plan,
+            'plan' => $planCode,
             'plan_label' => $plan['label'],
-            'rewards' => $rewards,
+            'rewards' => $this->structuredRewardsForPlan($plan),
         ];
     }
 
@@ -455,6 +503,7 @@ class SubscriptionService
             'active_reward_grants' => $activeRewardLabels,
             'active_plan_bonus' => $activePlanBonus,
             'period_label' => $this->periodLabel($subscription),
+            'sales_enabled' => $this->salesEnabled(),
             'details_route' => route('client.subscription.show'),
             'details_label' => __('Voir ma carte d’abonné'),
             'cta_route' => route('client.subscription.show'),
@@ -470,9 +519,13 @@ class SubscriptionService
     /**
      * @return array{mode: string, message?: string, redirect_url?: string}
      */
-    public function beginClientCheckout(User $user, string $planCode, ?string $paymentMethod, PaymentService $paymentService): array
+    public function beginClientCheckout(User $user, string $planCode, PaymentService $paymentService): array
     {
         $planCode = strtolower(trim($planCode));
+        if ($planCode === 'pro' && ! $this->salesEnabled()) {
+            throw ValidationException::withMessages(['subscription' => __('subscription_sales.paused')]);
+        }
+
         $basePlanCode = $this->effectivePlanContextForUser($user)['base_plan_code'];
 
         if (! array_key_exists($planCode, $this->clientOfferDefinitions())) {
@@ -499,10 +552,6 @@ class SubscriptionService
             throw new InvalidArgumentException(__('Cette formule ne peut pas être activée en ligne pour le moment.'));
         }
 
-        if (! is_string($paymentMethod) || trim($paymentMethod) === '') {
-            throw new InvalidArgumentException(__('Choisissez un moyen de paiement pour continuer.'));
-        }
-
         $offer = $this->clientOfferDefinitions()['pro'];
 
         $result = $paymentService->initiate(
@@ -516,7 +565,6 @@ class SubscriptionService
             metadata: [
                 'purpose' => 'subscription_plan_change',
                 'subscription_plan' => 'pro',
-                'fedapay_payment_method' => $paymentMethod,
             ],
         );
 
@@ -570,6 +618,12 @@ class SubscriptionService
 
             return __('Essai jusqu’au :date', [
                 'date' => $trialEndsAt->timezone(config('libertas.timezone_display'))->translatedFormat('d M Y'),
+            ]);
+        }
+
+        if ($subscription->ends_at !== null) {
+            return __('subscription_sales.active_until', [
+                'date' => $subscription->ends_at->timezone(config('libertas.timezone_display'))->translatedFormat('d M Y'),
             ]);
         }
 

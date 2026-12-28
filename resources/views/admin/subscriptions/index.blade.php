@@ -1,218 +1,170 @@
 @extends('layouts.admin')
 
-@section('title', __('Abonnements et avantages'))
-@section('header', __('Abonnements et avantages'))
+@section('title', __('Abonnements'))
+@section('header', __('Abonnements'))
+@section('uses-edit-dialog', 'yes')
+
+@section('breadcrumb')
+    <x-breadcrumb :items="[['label' => __('Abonnements')]]" />
+@endsection
+
+@section('page-actions')
+    <a class="btn btn-outline-secondary" href="#abonnements-clients">
+        <i class="bi bi-arrow-down" aria-hidden="true"></i> {{ __('admin_subscriptions.jump_to_clients') }}
+    </a>
+@endsection
+
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('assets/css/admin-subscriptions.css') }}?v={{ filemtime(public_path('assets/css/admin-subscriptions.css')) }}">
+@endpush
 
 @section('content')
-    <div class="row g-4 mb-4">
-        @foreach($catalog as $plan)
-            <div class="col-xl-4">
-                <div class="card h-100 shadow-sm">
-                    <div class="card-header autosur-section-head d-flex justify-content-between align-items-center">
+    @php
+        $listContext = array_filter($filters, fn ($value) => filled($value));
+        $hasFilters = filled($filters['search'] ?? null) || filled($filters['formule'] ?? null);
+        $timezone = config('libertas.timezone_display');
+    @endphp
+
+    <div class="d-grid gap-4">
+        <section aria-labelledby="subscription-catalog-title">
+            <h2 class="subscription-section-title" id="subscription-catalog-title">{{ __('admin_subscriptions.catalog') }}</h2>
+            <div class="subscription-catalog">
+                @foreach ($catalog as $plan)
+                    <article class="admin-card subscription-plan">
+                        <div class="subscription-plan-heading">
+                            <span class="admin-record-icon" aria-hidden="true"><i class="bi bi-layers"></i></span>
+                            <h3>{{ $plan['label'] }}</h3>
+                        </div>
+                        <p class="subscription-plan-summary">{{ $plan['summary'] }}</p>
+                        <div class="subscription-plan-trial">
+                            <i class="bi bi-clock" aria-hidden="true"></i>
+                            {{ $plan['trial_days'] > 0
+                                ? trans_choice('admin_subscriptions.plan_trial', $plan['trial_days'])
+                                : __('admin_subscriptions.no_trial') }}
+                        </div>
+                        <div class="subscription-plan-actions">
+                            <a class="btn btn-sm btn-outline-primary" data-admin-edit aria-haspopup="dialog"
+                               href="{{ route('admin.subscriptions.plans.edit', ['plan' => $plan['code']] + $listContext) }}"
+                               aria-label="{{ __('admin_subscriptions.edit_plan', ['plan' => $plan['label']]) }}">
+                                <i class="bi bi-pencil" aria-hidden="true"></i> {{ __('Modifier') }}
+                            </a>
+                            @can('manage', \App\Models\ServiceFee::class)
+                                <a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.subscriptions.service-fees.index', $plan['code']) }}"
+                                   aria-label="{{ __('Prestations de :plan', ['plan' => $plan['label']]) }}">
+                                    {{ __('admin_subscriptions.services') }} <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                                </a>
+                            @endcan
+                        </div>
+                    </article>
+                @endforeach
+            </div>
+        </section>
+
+        <section id="abonnements-clients" aria-labelledby="subscription-clients-title" tabindex="-1">
+            <x-admin.table-panel :label="__('admin_subscriptions.clients')" :paginator="$clients">
+                <x-slot:filters>
+                    <div class="admin-record-summary subscription-list-heading">
+                        <span class="admin-record-icon" aria-hidden="true"><i class="bi bi-people"></i></span>
                         <div>
-                            <h3 class="card-title fw-bold mb-1">{{ $plan['label'] }}</h3>
-                            <p class="small text-muted mb-0 text-uppercase">{{ strtoupper($plan['code']) }}</p>
+                            <h2 id="subscription-clients-title">{{ __('admin_subscriptions.clients') }}</h2>
+                            <p>{{ trans_choice('admin_subscriptions.results', $clients->total()) }}</p>
                         </div>
-                        <span class="badge bg-light text-dark">{{ trans_choice('{1} :count jour d’essai|[2,*] :count jours d’essai', $plan['trial_days'], ['count' => $plan['trial_days']]) }}</span>
                     </div>
-                    <form action="{{ route('admin.subscriptions.plans.update', $plan['code']) }}" method="POST">
-                        @csrf
-                        @method('PATCH')
-                        <div class="card-body">
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold" for="label-{{ $plan['code'] }}">{{ __('Nom affiché') }}</label>
-                                <input
-                                    id="label-{{ $plan['code'] }}"
-                                    type="text"
-                                    name="label"
-                                    class="form-control @error('label') is-invalid @enderror"
-                                    value="{{ old('label', $plan['label']) }}"
-                                >
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold" for="summary-{{ $plan['code'] }}">{{ __('Résumé client') }}</label>
-                                <textarea
-                                    id="summary-{{ $plan['code'] }}"
-                                    name="summary"
-                                    rows="3"
-                                    class="form-control @error('summary') is-invalid @enderror"
-                                >{{ old('summary', $plan['summary']) }}</textarea>
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold" for="trial-{{ $plan['code'] }}">{{ __('Jours d’essai') }}</label>
-                                <input
-                                    id="trial-{{ $plan['code'] }}"
-                                    type="number"
-                                    min="0"
-                                    max="365"
-                                    name="trial_days"
-                                    class="form-control @error('trial_days') is-invalid @enderror"
-                                    value="{{ old('trial_days', $plan['trial_days']) }}"
-                                >
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold" for="included-{{ $plan['code'] }}">{{ __('Avantages inclus') }}</label>
-                                <textarea
-                                    id="included-{{ $plan['code'] }}"
-                                    name="included_benefits_text"
-                                    rows="5"
-                                    class="form-control @error('included_benefits_text') is-invalid @enderror"
-                                >{{ old('included_benefits_text', $plan['included_benefits_text']) }}</textarea>
-                                <p class="small text-muted mt-2 mb-0">{{ __('Une ligne = un avantage visible sur la carte du client.') }}</p>
-                            </div>
-
-                            <div class="border rounded-3 p-3 bg-light-subtle">
-                                <p class="fw-semibold mb-3">{{ __('Bonus de parrainage mesurables') }}</p>
-
-                                <div class="mb-3">
-                                    <label class="form-label fw-semibold" for="reward-plan-{{ $plan['code'] }}">{{ __('Formule bonus temporaire') }}</label>
-                                    <select
-                                        id="reward-plan-{{ $plan['code'] }}"
-                                        name="referral_plan_code"
-                                        class="form-select @error('referral_plan_code') is-invalid @enderror"
-                                    >
-                                        <option value="">{{ __('Aucune') }}</option>
-                                        @foreach($planOptions as $code => $label)
-                                            <option value="{{ $code }}" @selected(old('referral_plan_code', $plan['referral_plan_code']) === $code)>{{ $label }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-
-                                <div class="row g-3">
-                                    <div class="col-md-6">
-                                        <label class="form-label fw-semibold" for="reward-plan-days-{{ $plan['code'] }}">{{ __('Jours de formule bonus') }}</label>
-                                        <input
-                                            id="reward-plan-days-{{ $plan['code'] }}"
-                                            type="number"
-                                            min="0"
-                                            max="365"
-                                            name="referral_plan_days"
-                                            class="form-control @error('referral_plan_days') is-invalid @enderror"
-                                            value="{{ old('referral_plan_days', $plan['referral_plan_days']) }}"
-                                        >
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <label class="form-label fw-semibold" for="reward-support-days-{{ $plan['code'] }}">{{ __('Jours de support prioritaire') }}</label>
-                                        <input
-                                            id="reward-support-days-{{ $plan['code'] }}"
-                                            type="number"
-                                            min="0"
-                                            max="365"
-                                            name="referral_support_priority_days"
-                                            class="form-control @error('referral_support_priority_days') is-invalid @enderror"
-                                            value="{{ old('referral_support_priority_days', $plan['referral_support_priority_days']) }}"
-                                        >
-                                    </div>
-                                </div>
-
-                                <p class="small text-muted mt-3 mb-0">{{ __('Ces bonus sont attribués automatiquement au parrain quand le parrainage est validé par le back-office.') }}</p>
-                            </div>
+                    <form action="{{ route('admin.subscriptions.index') }}" method="GET" class="admin-list-filters"
+                          role="search" aria-labelledby="subscription-clients-title">
+                        <div class="admin-list-field admin-list-search">
+                            <label for="subscription-search" class="form-label">{{ __('Client') }}</label>
+                            <input id="subscription-search" type="search" name="search" maxlength="120" class="form-control"
+                                   value="{{ $filters['search'] ?? '' }}" placeholder="{{ __('admin_subscriptions.search') }}">
+                            <x-input-error :messages="$errors->get('search')" />
                         </div>
-                        <div class="card-footer bg-white">
-                            <button type="submit" class="btn btn-primary fw-semibold">{{ __('Enregistrer la formule') }}</button>
+                        <div class="admin-list-field">
+                            <label for="subscription-plan-filter" class="form-label">{{ __('admin_subscriptions.plan') }}</label>
+                            <select id="subscription-plan-filter" name="formule" class="form-select">
+                                <option value="">{{ __('admin_subscriptions.all_plans') }}</option>
+                                @foreach ($planOptions as $code => $label)
+                                    <option value="{{ $code }}" @selected(($filters['formule'] ?? null) === $code)>{{ $label }}</option>
+                                @endforeach
+                                <option value="unassigned" @selected(($filters['formule'] ?? null) === 'unassigned')>{{ __('admin_subscriptions.unassigned') }}</option>
+                            </select>
+                            <x-input-error :messages="$errors->get('formule')" />
+                        </div>
+                        <div class="admin-filter-actions">
+                            <button type="submit" class="btn btn-primary">{{ __('Filtrer') }}</button>
+                            @if ($hasFilters)
+                                <a class="btn btn-outline-secondary" href="{{ route('admin.subscriptions.index') }}">{{ __('Réinitialiser') }}</a>
+                            @endif
                         </div>
                     </form>
-                </div>
-            </div>
-        @endforeach
-    </div>
+                </x-slot:filters>
 
-    <div class="card shadow-sm">
-        <div class="card-header autosur-section-head d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
-            <div>
-                <h3 class="card-title fw-bold mb-1">{{ __('Clients et formules actives') }}</h3>
-                <p class="small text-muted mb-0">{{ __('Affectez une formule, puis décidez si l’essai applicable doit être relancé.') }}</p>
-            </div>
-
-            <form action="{{ route('admin.subscriptions.index') }}" method="GET" class="d-flex gap-2">
-                <input
-                    type="text"
-                    name="search"
-                    class="form-control"
-                    value="{{ request('search') }}"
-                    placeholder="{{ __('Rechercher un client') }}"
-                >
-                <button type="submit" class="btn btn-outline-secondary">{{ __('Filtrer') }}</button>
-            </form>
-        </div>
-
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table align-middle mb-0">
-                    <thead>
-                        <tr>
-                            <th>{{ __('Client') }}</th>
-                            <th>{{ __('Formule actuelle') }}</th>
-                            <th>{{ __('Avantages gagnés') }}</th>
-                            <th>{{ __('Modifier') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($clients as $client)
-                            @php
-                                $subscription = $client->activeSubscription;
-                                $currentPlan = $subscription?->plan ?? 'starter';
-                                $earnedRewards = is_array($subscription?->metadata['earned_rewards'] ?? null)
-                                    ? count($subscription->metadata['earned_rewards'])
-                                    : 0;
-                            @endphp
+                @if ($clients->isEmpty())
+                    <x-ui.empty-state class="admin-record-empty" icon="bi-person-vcard"
+                        :title="__($hasFilters ? 'admin_subscriptions.filtered_empty' : 'admin_subscriptions.empty')" />
+                @else
+                    <table class="table admin-table subscription-client-table align-middle mb-0">
+                        <thead>
                             <tr>
-                                <td>
-                                    <strong>{{ $client->name }}</strong><br>
-                                    <small class="text-muted">{{ $client->email }}</small>
-                                </td>
-                                <td>
-                                    <div class="fw-semibold">{{ $planOptions[$currentPlan] ?? strtoupper($currentPlan) }}</div>
-                                    <small class="text-muted">
-                                        {{ $subscription?->status ? __('Statut : :status', ['status' => $subscription->status]) : __('Aucune formule active') }}
-                                    </small>
-                                </td>
-                                <td>
-                                    <span class="badge bg-light text-dark">{{ trans_choice('{1} :count avantage gagné|[2,*] :count avantages gagnés', $earnedRewards, ['count' => $earnedRewards]) }}</span>
-                                </td>
-                                <td>
-                                    <form action="{{ route('admin.subscriptions.clients.update', $client) }}" method="POST" class="row g-2 align-items-center">
-                                        @csrf
-                                        @method('PATCH')
-                                        <div class="col-lg-5">
-                                            <select name="plan" class="form-select">
-                                                @foreach($planOptions as $code => $label)
-                                                    <option value="{{ $code }}" @selected($currentPlan === $code)>{{ $label }}</option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-                                        <div class="col-lg-4">
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="checkbox" value="1" name="apply_trial_rules" id="trial-{{ $client->id }}">
-                                                <label class="form-check-label small" for="trial-{{ $client->id }}">
-                                                    {{ __('Relancer l’essai') }}
-                                                </label>
-                                            </div>
-                                        </div>
-                                        <div class="col-lg-3">
-                                            <button type="submit" class="btn btn-primary btn-sm w-100">{{ __('Appliquer') }}</button>
-                                        </div>
-                                    </form>
-                                </td>
+                                <th scope="col">{{ __('Client') }}</th>
+                                <th scope="col">{{ __('admin_subscriptions.current_plan') }}</th>
+                                <th scope="col">{{ __('Statut') }}</th>
+                                <th scope="col">{{ __('admin_subscriptions.rewards') }}</th>
+                                <th scope="col" class="text-end">{{ __('Actions') }}</th>
                             </tr>
-                        @empty
-                            <tr>
-                                <td colspan="4" class="text-center py-5 text-muted">{{ __('Aucun client trouvé.') }}</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        @if($clients->hasPages())
-            <div class="card-footer bg-white">
-                {{ $clients->links() }}
-            </div>
-        @endif
+                        </thead>
+                        <tbody>
+                            @foreach ($clients as $client)
+                                @php
+                                    $subscription = $client->activeSubscription;
+                                    $rewards = $subscription?->metadata['earned_rewards'] ?? [];
+                                    $state = match (true) {
+                                        !$subscription => null,
+                                        !$subscription->isActive() => 'expired',
+                                        $subscription->isTrialing() => 'trialing',
+                                        default => 'active',
+                                    };
+                                    $trialEnd = $subscription?->status === 'trialing' ? $subscription->trial_ends_at : null;
+                                    $end = $subscription?->ends_at;
+                                    $endsWithTrial = $trialEnd && (!$end || $trialEnd->lte($end));
+                                    $date = $endsWithTrial ? $trialEnd : $end;
+                                @endphp
+                                <tr>
+                                    <th scope="row">
+                                        <a class="admin-record-name" href="{{ route('admin.clients.show', $client) }}">{{ $client->name }}</a>
+                                        <span class="admin-record-meta d-block fw-normal">{{ $client->email }}</span>
+                                    </th>
+                                    <td class="fw-semibold">
+                                        {{ $subscription ? ($planOptions[$subscription->plan] ?? strtoupper($subscription->plan)) : __('admin_subscriptions.unassigned') }}
+                                    </td>
+                                    <td>
+                                        @if ($state)
+                                            <x-ui.badge :status="['active' => 'active', 'trialing' => 'info', 'expired' => 'expired'][$state]"
+                                                :label="__('admin_subscriptions.states.'.$state)" />
+                                            @if ($date)
+                                                <span class="admin-record-meta d-block mt-1">
+                                                    {{ __($endsWithTrial ? 'admin_subscriptions.trial_until' : 'admin_subscriptions.ends_on', [
+                                                        'date' => $date->timezone($timezone)->format('d/m/Y'),
+                                                    ]) }}
+                                                </span>
+                                            @endif
+                                        @else
+                                            <span aria-hidden="true">—</span>
+                                        @endif
+                                    </td>
+                                    <td>{{ is_array($rewards) ? count($rewards) : 0 }}</td>
+                                    <td class="text-end">
+                                        <a class="btn btn-outline-primary btn-sm" data-admin-edit aria-haspopup="dialog"
+                                           href="{{ route('admin.subscriptions.clients.edit', ['client' => $client] + $listContext) }}"
+                                           aria-label="{{ __('admin_subscriptions.edit_client', ['name' => $client->name]) }}">
+                                            <i class="bi bi-pencil" aria-hidden="true"></i> {{ __('Modifier') }}
+                                        </a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            </x-admin.table-panel>
+        </section>
     </div>
 @endsection

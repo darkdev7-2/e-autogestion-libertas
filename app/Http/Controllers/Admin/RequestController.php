@@ -7,9 +7,14 @@ use App\Http\Requests\RemindServiceRequestPaymentRequest;
 use App\Http\Requests\StoreServiceQuoteRequest;
 use App\Http\Requests\UpdateServiceRequestAssignmentRequest;
 use App\Models\ServiceRequest;
+use App\Models\Vehicle;
 use App\Services\RequestService;
+use App\Services\ServiceQuotePricing;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class RequestController extends Controller
 {
@@ -17,29 +22,54 @@ class RequestController extends Controller
         protected RequestService $requestService
     ) {}
 
-    public function index()
+    public function index(Request $request): View
     {
         $this->authorize('viewAny', ServiceRequest::class);
 
-        $requests = ServiceRequest::with(['client', 'partner', 'vehicle', 'publicServiceRequest'])->latest()->get();
+        $filters = $request->validate(['type_vehicule' => ['nullable', 'string', Rule::in(array_keys(Vehicle::TYPES))]]);
+        $vehicleType = $filters['type_vehicule'] ?? null;
+        $matching = ServiceRequest::query()->forVehicleType($vehicleType);
+        $requests = (clone $matching)->with(['client', 'partner', 'vehicle', 'publicServiceRequest'])
+            ->withExists('payments')
+            ->latest()
+            ->orderByDesc('id')
+            ->paginate(config('libertas.admin_list_per_page'))
+            ->withQueryString();
 
-        return view('admin.requests.index', compact('requests'));
+        $counts = $matching->toBase()
+            ->select('status')
+            ->selectRaw('COUNT(*) AS total, COUNT(CASE WHEN partner_id IS NULL THEN 1 END) AS unassigned')
+            ->groupBy('status')
+            ->get()
+            ->keyBy('status');
+
+        return view('admin.requests.index', [
+            'requests' => $requests,
+            'vehicleType' => $vehicleType,
+            'requestSummary' => [
+                'pending' => (int) ($counts->get(ServiceRequest::STATUS_PENDING)?->total ?? 0),
+                'quoted' => (int) ($counts->get(ServiceRequest::STATUS_QUOTED)?->total ?? 0),
+                'in_progress' => (int) ($counts->get(ServiceRequest::STATUS_IN_PROGRESS)?->total ?? 0),
+                'unassigned' => (int) $counts->sum('unassigned'),
+            ],
+        ]);
     }
 
-    public function show(ServiceRequest $serviceRequest)
+    public function show(ServiceRequest $serviceRequest, ServiceQuotePricing $quotePricing)
     {
         $this->authorize('view', $serviceRequest);
 
         $serviceRequest = $this->requestService->loadForAdminShow($serviceRequest);
-        $availablePartners = $this->requestService->availablePartnersFor($serviceRequest);
+        $availablePartners = $this->requestService->availablePartners();
+        $quoteOptions = $quotePricing->optionsFor($serviceRequest);
+        $requiresCatalog = $quotePricing->requiresCatalog($serviceRequest);
+        $quoteCatalogVersion = $quotePricing->catalogVersion($quoteOptions);
 
-        return view('admin.requests.show', compact('serviceRequest', 'availablePartners'));
+        return view('admin.requests.show', compact('serviceRequest', 'availablePartners', 'quoteOptions', 'requiresCatalog', 'quoteCatalogVersion'));
     }
 
     public function assign(UpdateServiceRequestAssignmentRequest $request, ServiceRequest $serviceRequest): RedirectResponse
     {
-        $this->authorize('assign', $serviceRequest);
-
         try {
             $serviceRequest = $this->requestService->assignPartner(
                 $serviceRequest,
@@ -50,9 +80,9 @@ class RequestController extends Controller
             return back()->withErrors($exception->errors())->withInput();
         }
 
-        $message = $serviceRequest->partner_id === null
-            ? __('La prestation repasse en gestion interne AutoSûr.')
-            : __('Affectation partenaire mise à jour.');
+        $message = $serviceRequest->partner
+            ? __('Dossier confié à :name.', ['name' => $serviceRequest->partner->name])
+            : __('Dossier repris en interne.');
 
         return redirect()
             ->route('admin.requests.show', $serviceRequest)
@@ -66,8 +96,7 @@ class RequestController extends Controller
         $this->requestService->provideQuote(
             $serviceRequest,
             auth()->user(),
-            (float) $request->validated('amount'),
-            $request->integer('partner_id') ?: null,
+            $request->validated(),
         );
 
         $message = $serviceRequest->isGuestRequest()
@@ -101,7 +130,7 @@ class RequestController extends Controller
         return redirect()->route('admin.requests.show', $serviceRequest)->with('success', __('Prestation marquée comme terminée.'));
     }
 
-    public function destroy(ServiceRequest $serviceRequest): RedirectResponse
+    public function destroy(Request $request, ServiceRequest $serviceRequest): RedirectResponse
     {
         $this->authorize('delete', $serviceRequest);
 
@@ -114,14 +143,13 @@ class RequestController extends Controller
             return back()->with('error', $exception->errors()['deletion'][0] ?? __('La prestation ne peut pas être supprimée.'));
         }
 
-        if ($publicServiceRequest !== null) {
-            return redirect()
-                ->route('admin.public-service-requests.show', $publicServiceRequest)
-                ->with('success', __('Prestation supprimée. La demande publique peut de nouveau être qualifiée ou reconvertie.'));
-        }
+        $redirect = $this->redirectFromAdminList($request, 'admin.requests.index', ['type_vehicule'])
+            ?? ($publicServiceRequest ? redirect()->route('admin.public-service-requests.show', $publicServiceRequest)
+                : redirect()->route('admin.requests.index'));
+        $message = $publicServiceRequest
+            ? __('Prestation supprimée. La demande publique peut de nouveau être qualifiée ou reconvertie.')
+            : __('Prestation supprimée.');
 
-        return redirect()
-            ->route('admin.requests.index')
-            ->with('success', __('Prestation supprimée.'));
+        return $redirect->with('success', $message);
     }
 }

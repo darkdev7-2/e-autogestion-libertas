@@ -5,19 +5,49 @@ namespace App\Services;
 use App\Models\Echeance;
 use App\Models\User;
 use App\Models\Vehicle;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class VehicleService
 {
+    public function __construct(private readonly SubscriptionService $subscriptionService) {}
+
+    /** @return array{used: int, limit: int, at_limit: bool, name: string, label: string}|null */
+    public function planUsageFor(User $owner): ?array
+    {
+        if (! $owner->hasAppRole('client')) {
+            return null;
+        }
+
+        $plan = $this->subscriptionService->effectivePlanContextForUser($owner);
+        $code = $plan['effective_plan_code'];
+        $limit = $this->subscriptionService->vehicleLimitForPlan($code);
+        if ($limit === null) {
+            return null;
+        }
+
+        $used = $owner->vehicles()->active()->count();
+
+        return [
+            'used' => $used,
+            'limit' => $limit,
+            'at_limit' => $used >= $limit,
+            'name' => $code === 'starter' ? __('Starter') : __('Pro'),
+            'label' => __($plan['effective_plan_label']),
+        ];
+    }
+
     /**
      * @param array<string, mixed> $filters
      */
-    public function paginateForIndex(User $actor, array $filters, int $perPage = 10): LengthAwarePaginator
+    public function paginateForIndex(User $actor, array $filters, ?int $perPage = null): LengthAwarePaginator
     {
+        $perPage ??= $actor->isBackofficeUser() ? config('libertas.admin_list_per_page') : 10;
         $query = Vehicle::query()->with(['user', 'documents', 'reminders']);
 
         if ($actor->hasAppRole('partner')) {
@@ -57,7 +87,7 @@ class VehicleService
                 $vehicleQuery->where('statut', $filters['status']);
             });
 
-        return $query->latest()->paginate($perPage);
+        return $query->latest()->orderByDesc('id')->paginate($perPage);
     }
 
     /**
@@ -67,10 +97,16 @@ class VehicleService
      */
     public function create(array $validated, int $userId): Vehicle
     {
-        $validated         = $this->mapVin($validated);
-        $validated['user_id'] = $userId;
+        $attributes = [...$this->mapVin($validated), 'user_id' => $userId];
 
-        return Vehicle::create($validated);
+        return DB::transaction(function () use ($attributes, $userId): Vehicle {
+            $owner = User::query()->lockForUpdate()->findOrFail($userId);
+            if (($attributes['statut'] ?? 'actif') === 'actif') {
+                $this->ensurePlaceAvailable($owner);
+            }
+
+            return Vehicle::create($attributes);
+        }, 3);
     }
 
     /**
@@ -97,9 +133,17 @@ class VehicleService
             unset($validated['immatriculation']);
         }
 
-        $validated = $this->mapVin($validated, $vehicle, $actor);
+        $vehicle = DB::transaction(function () use ($vehicle, $validated, $actor): Vehicle {
+            $owner = User::withTrashed()->lockForUpdate()->findOrFail($vehicle->user_id);
+            $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($vehicle->id);
+            if (($validated['statut'] ?? null) === 'actif' && $vehicle->statut !== 'actif') {
+                $this->ensurePlaceAvailable($owner);
+            }
 
-        $vehicle->update($validated);
+            $vehicle->update($this->mapVin($validated, $vehicle, $actor));
+
+            return $vehicle;
+        }, 3);
 
         if ($vehicle->wasChanged('immatriculation')) {
             Log::warning("[Audit] Immatriculation changée — Véhicule#{$vehicle->id} par Admin#{$actor->id}.");
@@ -108,6 +152,19 @@ class VehicleService
         Log::info("Véhicule#{$vehicle->id} mis à jour par User#{$actor->id}.");
 
         return $vehicle;
+    }
+
+    private function ensurePlaceAvailable(User $owner): void
+    {
+        $usage = $this->planUsageFor($owner);
+        if ($usage !== null && $usage['at_limit']) {
+            throw ValidationException::withMessages([
+                'statut' => __('La formule :plan inclut :limit véhicules actifs. Archivez un véhicule ou choisissez une autre formule.', [
+                    'plan' => $usage['name'],
+                    'limit' => $usage['limit'],
+                ]),
+            ]);
+        }
     }
 
     /**
@@ -121,13 +178,44 @@ class VehicleService
         });
     }
 
-    public function loadForShow(Vehicle $vehicle): Vehicle
+    /** Le compte est verrouillé par la transaction de suppression du profil. */
+    public function deleteOwnedBy(User $owner): void
+    {
+        $owner->vehicles()->lockForUpdate()->eachById(fn (Vehicle $vehicle) => $this->deleteVehicle($vehicle));
+    }
+
+    public function deleteOrphan(Vehicle $vehicle): void
+    {
+        DB::transaction(function () use ($vehicle): void {
+            $ownerId = $vehicle->user_id;
+            $owner = User::withTrashed()->lockForUpdate()->find($ownerId);
+            $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($vehicle->id);
+
+            if ($vehicle->user_id !== $ownerId || ($owner !== null && ! $owner->trashed())) {
+                throw new AuthorizationException;
+            }
+
+            $this->deleteVehicle($vehicle);
+        }, 3);
+    }
+
+    private function deleteVehicle(Vehicle $vehicle): void
+    {
+        Echeance::query()->where('vehicle_id', $vehicle->id)->active()->update(['statut' => 'annulé']);
+        $vehicle->reminders()->whereIn('status', ['pending', 'queued'])->update(['status' => 'cancelled']);
+        $vehicle->delete();
+    }
+
+    public function loadForShow(Vehicle $vehicle, User $actor): Vehicle
     {
         return $vehicle->load([
             'user',
             'documents' => fn ($query) => $query->latest(),
             'reminders' => fn ($query) => $query->orderBy('due_date', 'asc'),
-            'serviceRequests' => fn ($query) => $query->with('partner')->latest(),
+            'serviceRequests' => fn ($query) => $query
+                ->when($actor->isPartnerUser(), fn ($requests) => $requests->assignedTo($actor))
+                ->with('partner')
+                ->latest(),
         ]);
     }
 
@@ -137,7 +225,7 @@ class VehicleService
     public function paginateAssignedForPartner(User $partner, array $filters, int $perPage = 10): LengthAwarePaginator
     {
         $query = $partner->assignedVehicles()
-            ->with(['user', 'documents', 'reminders', 'serviceRequests'])
+            ->with(['user', 'documents', 'reminders', 'serviceRequests' => fn ($query) => $query->assignedTo($partner)])
             ->select('vehicles.*');
 
         $search = $filters['search'] ?? null;

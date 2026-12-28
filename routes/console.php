@@ -18,6 +18,7 @@ Schedule::command('reminders:process')
 
 Schedule::command('payments:check-pending')
     ->everyFifteenMinutes()
+    ->withoutOverlapping()
     ->timezone(config('libertas.timezone_display', 'Africa/Porto-Novo'));
 
 Schedule::command('app:send-weekly-report')->weeklyOn(1, '08:00');

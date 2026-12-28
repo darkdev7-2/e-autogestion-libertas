@@ -1,0 +1,86 @@
+.partner-workspace { display: grid; gap: 16px; min-width: 0; }
+.partner-queue-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.partner-queue-filter {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px;
+    color: #21314b;
+    background: #fff;
+    border: 1px solid #dee4ec;
+    border-radius: 12px;
+    text-decoration: none;
+}
+.partner-queue-filter:hover,
+.partner-queue-filter[aria-current="page"] { color: #2346a8; background: #edf2ff; border-color: #b7c7f4; }
+.partner-queue-filter:focus-visible { outline: 2px solid #3760ce; outline-offset: 2px; }
+.partner-queue-filter-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #edf2ff;
+    color: #284eae;
+}
+.partner-queue-filter-label { display: block; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.partner-queue-filter strong { display: block; margin-top: 4px; font-size: 1.375rem; line-height: 1; font-variant-numeric: tabular-nums; }
+
+.partner-workspace .partner-queue-card { min-width: 0; border: 1px solid #dee4ec; border-radius: 12px; box-shadow: none; }
+.partner-queue-card-header,
+.partner-queue-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 16px;
+    border-bottom: 1px solid #e8ebf0;
+}
+.partner-queue-card-header h2 { margin: 0; font-size: 1.0625rem; font-weight: 700; }
+.partner-queue-count { display: inline-block; margin-inline-start: .25rem; padding: 1px 7px; border-radius: 6px; background: #edf2ff; color: #284eae; font-size: .8125rem; }
+.partner-queue-search { align-items: end; justify-content: flex-start; }
+.partner-queue-search-field { flex: 1 1 min(100%, 22rem); max-width: 34rem; min-width: 0; }
+.partner-queue-vehicle-type { flex: 0 1 11rem; max-width: 100%; }
+.partner-queue-search .form-label { margin-bottom: .3rem; }
+
+.partner-queue-list { list-style: none; margin: 0; padding: 0; }
+.partner-queue-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 16px;
+    padding: 12px 16px;
+    overflow-wrap: anywhere;
+}
+.partner-queue-row + .partner-queue-row { border-top: 1px solid #e8ebf0; }
+.partner-queue-row-main { display: grid; min-width: 0; gap: 2px; grid-column: 1 / -1; }
+.partner-queue-reference { font-variant-numeric: tabular-nums; color: #284eae; font-size: .8125rem; font-weight: 700; }
+.partner-queue-meta { color: #536174; font-size: .8125rem; }
+.partner-queue-row .badge { white-space: normal; text-align: start; }
+.partner-queue-amount { display: none; }
+.partner-queue-pagination { padding: 12px 16px 0; border-top: 1px solid #e8ebf0; }
+.partner-queue-pagination .pagination { flex-wrap: wrap; }
+
+.partner-request-state .card-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.partner-request-state form button { white-space: normal; }
+.partner-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.partner-detail-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0; padding: 14px 16px; }
+.partner-detail-fields dt { color: #536174; font-size: .8125rem; }
+.partner-detail-fields dd { margin: 0; overflow-wrap: anywhere; }
+.partner-detail-description { grid-column: 1 / -1; }
+
+@media (min-width: 768px) {
+    .partner-queue-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .partner-queue-row { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, .7fr) auto; }
+    .partner-queue-row-main { grid-column: auto; }
+    .partner-queue-amount { display: block; }
+}
+@media (min-width: 1100px) {
+    .partner-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 390px) {
+    .partner-queue-filter { gap: 6px; padding: 10px; }
+    .partner-queue-filter-icon { flex-basis: 26px; height: 26px; }
+}

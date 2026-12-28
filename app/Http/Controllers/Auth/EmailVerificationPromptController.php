@@ -16,12 +16,18 @@ class EmailVerificationPromptController extends Controller
     {
         $user = $request->user();
 
+        if ($user->hasVerifiedContact()) {
+            return redirect()->intended(route('dashboard', absolute: false));
+        }
+
+        if ($user->usesPhoneAccess()) {
+            return view('auth.phone-access', ['confirm' => false, 'signedIn' => true]);
+        }
+        if ($user->hasAppRole('client')) {
+            return view('auth.client-verify-email', ['verificationEmail' => $user->email]);
+        }
+
         $blockedActions = match (true) {
-            $user->hasAppRole('client') => [
-                __('Ajouter un véhicule'),
-                __('Ajouter un document'),
-                __('Payer un abonnement'),
-            ],
             $user->hasAppRole('partner') => [
                 __('Accéder à vos dossiers attribués'),
                 __('Émettre un devis'),
@@ -32,12 +38,10 @@ class EmailVerificationPromptController extends Controller
             ],
         };
 
-        return $request->user()->hasVerifiedEmail()
-                    ? redirect()->intended(route('dashboard', absolute: false))
-                    : view('auth.verify-email', [
-                        'verificationEmail' => $user->email,
-                        'blockedActions' => $blockedActions,
-                        'canBrowseWithoutVerification' => $user->hasAppRole('client'),
-                    ]);
+        return view('auth.verify-email', [
+            'verificationEmail' => $user->email,
+            'blockedActions' => $blockedActions,
+            'canBrowseWithoutVerification' => false,
+        ]);
     }
 }

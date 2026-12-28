@@ -1,40 +1,28 @@
 (function () {
   "use strict";
 
-  // ======= Sticky header
-  const ud_header = document.querySelector(".ud-header");
-  if (ud_header) {
-    window.onscroll = function () {
-      if (window.pageYOffset > ud_header.offsetTop) {
-        ud_header.classList.add("sticky");
-      } else {
-        ud_header.classList.remove("sticky");
+  const menu = document.getElementById("public-navigation");
+  const toggle = document.querySelector('[aria-controls="public-navigation"]');
+  if (menu && toggle && typeof bootstrap !== "undefined") {
+    toggle.closest("nav").addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || toggle.getAttribute("aria-expanded") !== "true" || toggle.offsetParent === null) {
+        return;
       }
 
-      const backToTop = document.querySelector(".back-to-top");
-      if (backToTop) {
-        backToTop.style.display =
-          document.body.scrollTop > 50 || document.documentElement.scrollTop > 50
-            ? "flex"
-            : "none";
-      }
-    };
+      bootstrap.Collapse.getOrCreateInstance(menu, { toggle: false }).hide();
+      toggle.focus();
+    });
   }
 
-  // ===== Navbar toggler
-  const navbarToggler = document.querySelector(".navbar-toggler");
-  const navbarCollapse = document.querySelector(".navbar-collapse");
-  if (navbarToggler && navbarCollapse) {
-    document.querySelectorAll(".ud-menu-scroll").forEach((e) =>
-      e.addEventListener("click", () => {
-        navbarToggler.classList.remove("active");
-        navbarCollapse.classList.remove("show");
-      })
-    );
-    navbarToggler.addEventListener("click", function () {
-      navbarToggler.classList.toggle("active");
-      navbarCollapse.classList.toggle("show");
-    });
+  const backToTop = document.querySelector(".site-back-to-top");
+  if (backToTop) {
+    const updateBackToTop = () => {
+      backToTop.hidden = window.scrollY < 320;
+    };
+
+    window.addEventListener("scroll", updateBackToTop, { passive: true });
+    window.addEventListener("pageshow", updateBackToTop);
+    updateBackToTop();
   }
 
   // ===== WOW animations
@@ -42,20 +30,6 @@
     new WOW().init();
   }
 
-  // ===== Back to top
-  Math.easeInOutQuad = function (t, b, c, d) {
-    t /= d / 2;
-    if (t < 1) return (c / 2) * t * t + b;
-    t--;
-    return (-c / 2) * (t * (t - 2) - 1) + b;
-  };
-
-  const backToTopBtn = document.querySelector(".back-to-top");
-  if (backToTopBtn) {
-    backToTopBtn.onclick = () => {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    };
-  }
   // ===== JS POUR L'ANIMATION DES COMPTEURS (HERO) =====
   function animateCounters() {
     const counters = document.querySelectorAll('.ud-counter');

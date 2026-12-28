@@ -1,0 +1,207 @@
+.request-record {
+    --request-panel-spacing: clamp(1rem, 2.2vw, 1.375rem);
+    container-type: inline-size;
+    max-width: 76rem;
+    margin-bottom: 1.5rem;
+    overflow-wrap: anywhere;
+}
+
+.request-record-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.request-record-panel {
+    padding: var(--request-panel-spacing);
+}
+
+.admin-workspace .request-record-action {
+    border-top: 3px solid var(--admin-link);
+}
+
+.request-record-panel h2 {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    margin: 0 0 1rem;
+    font-size: 1.0625rem;
+    font-weight: 600;
+}
+
+.request-record-panel .admin-record-icon {
+    width: 2rem;
+    height: 2rem;
+}
+
+.request-record-form {
+    display: grid;
+    min-width: 0;
+    gap: .875rem;
+}
+
+.request-record-form .form-label {
+    font-weight: 500;
+}
+
+.request-record-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.request-record-buttons .btn {
+    min-height: 40px;
+    max-width: 100%;
+}
+
+.request-record-action > .request-record-buttons {
+    margin-top: 1rem;
+}
+
+.request-record-note {
+    margin: .75rem 0 0;
+    color: var(--admin-muted);
+}
+
+.request-record-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .875rem 1.25rem;
+    margin: 0;
+}
+
+.request-record-facts dt {
+    margin-bottom: .125rem;
+    color: var(--admin-muted);
+    font-size: .8125rem;
+    font-weight: 500;
+}
+
+.request-record-facts dd {
+    margin: 0;
+    font-size: .9375rem;
+    font-weight: 500;
+}
+
+.request-record-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 .625rem;
+}
+
+.request-record-links a {
+    font-size: .875rem;
+}
+
+.request-record-facts .autosur-request-type {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+}
+
+.request-record-assignment {
+    margin-top: 1rem;
+    border-top: 1px solid var(--admin-border);
+}
+
+.request-record :is(.request-record-disclosure, .request-record-assignment) > summary {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: .625rem;
+    font-size: .9375rem;
+    font-weight: 500;
+    list-style: none;
+    cursor: pointer;
+}
+
+.request-record summary::-webkit-details-marker {
+    display: none;
+}
+
+.request-record :is(.request-record-disclosure, .request-record-assignment) > summary::after {
+    width: .5rem;
+    height: .5rem;
+    margin-inline-start: auto;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    color: var(--admin-muted);
+    content: "";
+    flex-shrink: 0;
+    transform: translateY(-2px) rotate(45deg);
+}
+
+.request-record details[open] > summary::after {
+    transform: translateY(2px) rotate(225deg);
+}
+
+.request-record summary:focus-visible {
+    outline: 2px solid var(--admin-accent);
+    outline-offset: -2px;
+    border-radius: 6px;
+}
+
+.request-record summary:hover {
+    color: var(--admin-link);
+}
+
+.request-record-assignment > summary {
+    margin-bottom: -.375rem;
+    color: var(--admin-link);
+}
+
+.request-record-assignment[open] > summary {
+    margin-bottom: .5rem;
+}
+
+.request-record-disclosure + .request-record-disclosure {
+    border-top: 1px solid var(--admin-border);
+}
+
+.request-record-disclosure > summary {
+    padding: .625rem var(--request-panel-spacing);
+}
+
+.request-record-disclosure > summary > i {
+    color: var(--admin-muted);
+}
+
+.request-record-disclosure-body {
+    display: grid;
+    gap: .875rem;
+    padding: 0 var(--request-panel-spacing) var(--request-panel-spacing);
+}
+
+.request-record-description {
+    margin: 0;
+    font-size: .9375rem;
+    white-space: pre-line;
+}
+
+@container (min-width: 44rem) {
+    .request-record-grid:has(.request-record-action) {
+        grid-template-columns: minmax(0, 11fr) minmax(0, 10fr);
+    }
+
+    .request-record-detail-facts {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 25rem) {
+    .request-record-facts {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .request-record-buttons > :is(form, .btn),
+    .request-record-buttons form > .btn {
+        width: 100%;
+    }
+}

@@ -6,141 +6,107 @@
     <x-breadcrumb :items="[['label' => __('Notifications')]]" />
 @endsection
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('assets/css/client-notifications.css') }}?v={{ filemtime(public_path('assets/css/client-notifications.css')) }}">
+@endpush
+
 @section('content')
-    @php
-        $logItems = collect($logs->items());
-        $successCount = $logItems->where('statut_envoi', 'sent')->count() + $logItems->where('statut_envoi', 'success')->count();
-        $emailCount = $logItems->where('canal', 'email')->count();
-        $smsCount = $logItems->where('canal', 'sms')->count();
-    @endphp
-
-    <div class="card autosur-toolbar-card border-0 shadow-sm mb-4">
-        <div class="card-body d-flex flex-wrap align-items-center gap-3">
-            <div class="flex-grow-1">
-                <p class="text-uppercase small fw-bold text-primary mb-1">{{ __('Journal de notifications') }}</p>
-                <h5 class="fw-bold text-dark mb-1">{{ __('Retrouvez les rappels envoyés sur votre compte') }}</h5>
-                <p class="text-muted mb-0">{{ __('Email, SMS et futurs canaux sont centralisés ici pour garder une trace claire de vos alertes.') }}</p>
-            </div>
-            <div class="ms-auto flex-shrink-0">
-                <a href="{{ route('notification-preferences.edit') }}" class="btn btn-outline-secondary fw-bold">
-                    <i class="bi bi-sliders me-1"></i>{{ __('Préférences notifications') }}
-                </a>
-            </div>
-        </div>
+<div class="notification-page">
+    <div class="notification-intro">
+        <p>{{ __('client_notifications.intro') }}</p>
+        <a href="{{ route('notification-preferences.edit') }}" class="btn btn-outline-primary notification-action">
+            <i class="bi bi-sliders" aria-hidden="true"></i>{{ __('client_notifications.preferences') }}
+        </a>
     </div>
 
-    <div class="row g-3 mb-4">
-        <div class="col-sm-6 col-xl-3">
-            <div class="small-box text-bg-primary autosur-small-box h-100">
-                <div class="inner">
-                    <h3>{{ $logs->total() }}</h3>
-                    <p>{{ __('Notifications listées') }}</p>
+    <div class="notification-columns {{ $expiredDocuments->isEmpty() ? '' : 'notification-columns--with-renewals' }}">
+        @if ($expiredDocuments->isNotEmpty())
+            <section class="notification-panel notification-renewals" aria-labelledby="expired-documents-title">
+                <div class="notification-panel-heading">
+                    <h2 id="expired-documents-title">
+                        <i class="bi bi-calendar-exclamation" aria-hidden="true"></i>
+                        {{ __('client_notifications.expired') }}
+                    </h2>
                 </div>
-                <div class="small-box-icon"><i class="bi bi-bell"></i></div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-3">
-            <div class="info-box autosur-info-box h-100">
-                <span class="info-box-icon text-bg-success shadow-sm">
-                    <i class="bi bi-check2-circle"></i>
-                </span>
-                <div class="info-box-content">
-                    <span class="info-box-text">{{ __('Envois réussis') }}</span>
-                    <span class="info-box-number">{{ $successCount }}</span>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-3">
-            <div class="info-box autosur-info-box h-100">
-                <span class="info-box-icon text-bg-dark shadow-sm">
-                    <i class="bi bi-envelope"></i>
-                </span>
-                <div class="info-box-content">
-                    <span class="info-box-text">{{ __('Emails') }}</span>
-                    <span class="info-box-number">{{ $emailCount }}</span>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-3">
-            <div class="info-box autosur-info-box h-100">
-                <span class="info-box-icon text-bg-warning shadow-sm">
-                    <i class="bi bi-phone"></i>
-                </span>
-                <div class="info-box-content">
-                    <span class="info-box-text">{{ __('SMS') }}</span>
-                    <span class="info-box-number">{{ $smsCount }}</span>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="card content-card table-card">
-        <div class="card-header autosur-section-head d-flex align-items-center justify-content-between">
-            <h5 class="card-title mb-0 fw-bold">{{ __('Mes notifications reçues') }}</h5>
-            <span class="badge text-bg-light text-dark border">{{ __('Historique récent') }}</span>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th class="small text-uppercase text-muted">{{ __('Date') }}</th>
-                        <th class="small text-uppercase text-muted">{{ __('Document') }}</th>
-                        <th class="small text-uppercase text-muted">{{ __('Type de rappel') }}</th>
-                        <th class="small text-uppercase text-muted">{{ __('Canal') }}</th>
-                        <th class="small text-uppercase text-muted">{{ __('Statut') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($logs as $log)
+                <ul class="notification-list">
+                    @foreach ($expiredDocuments as $expiry)
                         @php
-                            $rawType = str_replace('document_expiry_', '', $log->type_notification);
-                            if ($rawType === 'j0') $displayType = __('J-0 (Jour J)');
-                            elseif ($rawType === 'j30') $displayType = 'J-30';
-                            elseif ($rawType === 'j7') $displayType = 'J-7';
-                            elseif ($rawType === 'j3') $displayType = 'J+3';
-                            else $displayType = strtoupper($rawType);
-                            $badgeType = ($displayType === __('J-0 (Jour J)')) ? 'danger' : 'info';
-                            $sendStatus = strtolower((string) ($log->statut_envoi ?? 'success'));
-                            $sendStatusLabel = match ($sendStatus) {
-                                'sent' => __('Envoyé'),
-                                'success' => __('Succès'),
-                                'queued' => __('En file'),
-                                'pending' => __('En attente'),
-                                'failed' => __('Échoué'),
-                                default => \Illuminate\Support\Str::headline($sendStatus),
-                            };
+                            $document = $expiry['document'];
                         @endphp
-                        <tr>
-                            <td class="small text-muted">{{ \Carbon\Carbon::parse($log->created_at)->format('d/m/Y H:i') }}</td>
-                            <td class="small fw-semibold">{{ $log->document ? __(ucwords(str_replace('_', ' ', $log->document->type))) : __('Autre') }}</td>
-                            <td>
-                                <x-ui.badge :status="$badgeType" :label="$displayType" />
-                            </td>
-                            <td class="small text-muted">
-                                @if($log->canal === 'email')
-                                    <i class="bi bi-envelope me-1"></i>{{ __('Email') }}
-                                @elseif($log->canal === 'sms')
-                                    <i class="bi bi-phone me-1"></i>{{ __('SMS') }}
-                                @else
-                                    {{ ucfirst($log->canal) }}
-                                @endif
-                            </td>
-                            <td>
-                                <x-ui.badge :status="$sendStatus" :label="$sendStatusLabel" />
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="py-5">
-                                <x-ui.empty-state :title="__('Aucun rappel reçu pour le moment.')" icon="bi-bell" />
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-        @if($logs->hasPages())
-            <div class="p-3 border-top">{{ $logs->links() }}</div>
+                        <li class="notification-renewal">
+                            <strong>{{ $document->vehicleDocumentLabel() }}</strong>
+                            <span class="notification-meta">{{ $document->vehicle->immatriculation }}</span>
+                            <span class="notification-meta">
+                                {{ __('Date d’expiration') }}
+                                <time datetime="{{ $document->expiry_date->toDateString() }}">{{ $document->expiry_date->format('d/m/Y') }}</time>
+                            </span>
+                            <x-renewal-action :expiry="$expiry" class="notification-action" />
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
         @endif
+
+        <section class="notification-panel notification-history" aria-labelledby="notification-history-title">
+            <div class="notification-panel-heading">
+                <h2 id="notification-history-title">{{ __('Historique des notifications') }}</h2>
+                <p class="notification-meta">{{ trans_choice('client_notifications.count', $logs->total()) }}</p>
+                <nav class="notification-filters" aria-label="{{ __('client_notifications.filter_label') }}">
+                    <a href="{{ route('client.notifications.index') }}" @if ($channel === null) aria-current="true" @endif>
+                        {{ __('client_notifications.all') }}
+                    </a>
+                    @foreach ($channels as $key => $filter)
+                        <a href="{{ route('client.notifications.index', ['channel' => $key]) }}" @if ($channel === $key) aria-current="true" @endif>
+                            {{ $filter['label'] }}
+                        </a>
+                    @endforeach
+                </nav>
+            </div>
+
+            @if ($logs->isEmpty())
+                <div class="notification-empty">
+                    <i class="bi bi-bell" aria-hidden="true"></i>
+                    <p>{{ $channel ? __('client_notifications.empty_channel') : __('Aucune notification pour le moment.') }}</p>
+                    @if ($channel)
+                        <a href="{{ route('client.notifications.index') }}">{{ __('client_notifications.reset') }}</a>
+                    @endif
+                </div>
+            @else
+                <ul id="notification-history-items" class="notification-list">
+                    @foreach ($logs as $log)
+                        @php
+                            $expiry = $expiredDocuments->get($log->renewalReminderDocumentId());
+                            $document = $expiry['document'] ?? $log->document;
+                            $icon = $channels[$log->canal]['icon'] ?? 'bell';
+                        @endphp
+                        <li class="notification-item">
+                            <span class="notification-channel-icon" aria-hidden="true"><i class="bi bi-{{ $icon }}"></i></span>
+                            <div class="notification-subject">
+                                <h3>{{ $log->displaySubject() }}</h3>
+                                @if ($document)
+                                    <p class="notification-meta">{{ $document->vehicleDocumentLabel() }}</p>
+                                @endif
+                                @if ($expiry)
+                                    <x-renewal-action :expiry="$expiry" class="notification-action btn-sm" />
+                                @endif
+                            </div>
+                            <div class="notification-delivery">
+                                <x-ui.badge :status="$log->deliveryStatus()" :label="$log->displayStatus()" />
+                                <span class="notification-meta">{{ $log->displayChannel() }}</span>
+                                @if ($log->created_at)
+                                    <time class="notification-meta" datetime="{{ $log->created_at->toAtomString() }}">
+                                        {{ $log->created_at->format('d/m/Y H:i') }}
+                                    </time>
+                                @endif
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+            @if ($logs->hasPages())
+                <div class="notification-pagination">{{ $logs->links() }}</div>
+            @endif
+        </section>
     </div>
+</div>
 @endsection

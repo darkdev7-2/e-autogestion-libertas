@@ -1,0 +1,23 @@
+@font-face {
+    font-family: Outfit;
+    src: url('../fonts/outfit/outfit-latin.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+body.autosur-outfit {
+    --autosur-font-outfit: Outfit, system-ui, sans-serif;
+    --bs-font-sans-serif: var(--autosur-font-outfit);
+    --bs-body-font-family: var(--autosur-font-outfit);
+    font-family: var(--autosur-font-outfit);
+}
+
+.autosur-outfit :where(button, input, select, textarea),
+.autosur-outfit .font-mono {
+    font-family: inherit;
+}
+
+.autosur-outfit .font-monospace {
+    --bs-font-monospace: var(--autosur-font-outfit);
+}

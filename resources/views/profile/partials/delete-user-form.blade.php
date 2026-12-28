@@ -1,6 +1,6 @@
 <div class="mb-4">
     <p class="text-muted small">
-        {{ __('Une fois votre compte supprimé, toutes ses données seront définitivement effacées. Téléchargez vos documents avant de procéder.') }}
+        {{ __('La suppression de votre compte mettra fin à votre accès et retirera les véhicules qui vous appartiennent. Téléchargez vos documents avant de procéder.') }}
     </p>
 
     <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#confirmUserDeletionModal">
@@ -18,14 +18,14 @@
           
           <div class="modal-header border-bottom-0 pb-0">
             <h5 class="modal-title text-danger fw-bold" id="confirmUserDeletionModalLabel">
-                <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ __('Supprimer définitivement le compte ?') }}
+                <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ __('Supprimer le compte ?') }}
             </h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           
           <div class="modal-body">
             <p class="text-muted small mb-4">
-                {{ __('Cette action est irréversible. Entrez votre mot de passe pour confirmer.') }}
+                {{ __('Entrez votre mot de passe pour confirmer la suppression.') }}
             </p>
             
             <div class="mb-3">
@@ -37,7 +37,7 @@
           
           <div class="modal-footer bg-light border-top-0">
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ __('Annuler') }}</button>
-            <button type="submit" class="btn btn-danger">{{ __('Supprimer définitivement') }}</button>
+            <button type="submit" class="btn btn-danger">{{ __('Supprimer mon compte') }}</button>
           </div>
       </form>
     </div>

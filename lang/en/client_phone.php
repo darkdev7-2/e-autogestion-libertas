@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'title' => 'Access my account by phone',
+    'intro' => 'For an account without an email address, enter the registered number to set or reset your password.',
+    'sent' => 'If the number matches an active account without an email address, you will receive a text message with a code valid for 10 minutes.',
+    'send' => 'Send code by SMS',
+    'save' => 'Save my password',
+    'ready' => 'Your password has been saved. Sign in with your phone number.',
+    'link' => 'First sign-in or forgotten password without an email address?',
+    'retry' => 'Request a new code',
+    'reconnect' => 'Sign out and verify my number',
+    'optional_email' => 'Optional email',
+    'email_required' => 'You need an email address to sign in. Contact AutoSûr to add one to your account.',
+    'signup_email_required' => 'Enter your email address to receive your account activation link.',
+    'add_email' => 'Add an email address',
+    'confirm_contact' => 'Confirm your email or phone number by SMS',
+    'change_phone' => 'Contact support to change your sign-in number.',
+    'verified' => 'Phone verified',
+    'pending' => 'Phone verification pending',
+    'invalid_phone' => 'Enter a valid phone number.',
+    'invalid_or_duplicate' => 'A valid, unique phone number is required.',
+    'admin_help' => 'You can save the client with a phone number and add an email address later.',
+    'invitation' => 'If you enter an email address, the client will receive an invitation to set a password.',
+    'import' => 'Email is optional. Each client must have a unique phone number. Only clients with an email address will receive an invitation.',
+];

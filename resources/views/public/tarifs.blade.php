@@ -1,270 +1,186 @@
 @extends('layouts.public')
 
-@section('title', __('Tarifs & Forfaits — Autosûr'))
-@section('meta_description', __('Formule Starter gratuite, Pro à 5 000 FCFA/mois ou Entreprise sur devis. Choisissez la formule AutoSûr adaptée à votre manière de suivre vos véhicules et vos échéances.'))
+@section('title', __('seo.pricing.title'))
+@section('meta_description', __('seo.pricing.description'))
+
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('assets/css/pricing.css') }}">
+@endpush
 
 @section('content')
+@php
+    $starterVehicles = trans_choice('{1} :count véhicule inclus|[2,*] :count véhicules inclus', $starterVehicleCount);
+    $proVehicles = __("Jusqu'à :count véhicules", ['count' => $proVehicleCount]);
+    $plans = [
+        'starter' => [
+            'title' => __('Starter'),
+            'summary' => __('Pour commencer simplement et recevoir l’aide essentielle sur vos échéances.'),
+            'headline' => $starterVehicles,
+            'features' => [
+                __('Alertes d\'échéance par email'),
+                __('Suivi simple de vos pièces essentielles'),
+                __('Vue claire des documents à renouveler'),
+                __('Aide par email'),
+            ],
+            'action' => __('Créer mon espace'),
+            'url' => route('client.register', ['plan' => 'starter']),
+        ],
+        'pro' => [
+            'title' => __('Professionnel'),
+            'summary' => __('Pour suivre davantage de véhicules, recevoir plus d’alertes et garder plus de visibilité.'),
+            'headline' => '5 000',
+            'unit' => __('FCFA / mois'),
+            'note' => __('Soit 50 000 FCFA / an (2 mois offerts)'),
+            'features' => [
+                $proVehicles,
+                __('Alertes sur WhatsApp, SMS et email'),
+                __('Paiement en ligne par Mobile Money ou carte'),
+                __('Bilans téléchargeables'),
+                __('Historique complet des alertes et rappels'),
+                __('Assistance prioritaire'),
+            ],
+            'action' => __('Essayer 30 jours gratuits'),
+            'url' => route('client.register', ['plan' => 'pro']),
+        ],
+        'enterprise' => [
+            'title' => __('Entreprise'),
+            'summary' => __('Pour piloter une flotte ou plusieurs responsables avec un accompagnement plus structuré.'),
+            'headline' => __('Sur devis'),
+            'features' => [
+                __('Flotte de véhicules illimitée'),
+                __('Canaux d\'alerte adaptés à votre organisation'),
+                __('Accès partagés selon les rôles'),
+                __('Suivi centralisé de toute la flotte'),
+                __('Connexion possible à vos outils internes'),
+                __('Accompagnement dédié'),
+                __('Ligne prioritaire'),
+            ],
+            'action' => __('Demander un devis'),
+            'url' => route('public.contact', ['subject' => 'flotte']).'#formulaire-contact',
+        ],
+    ];
+    $comparison = [
+        [__('Taille de la flotte automobile'), $starterVehicles, $proVehicles, __('Illimitée')],
+        [__('Suivi de vos pièces et échéances'), __('Essentiel'), __('Complet'), __('Centralisé')],
+        [__('Alerte de renouvellement (Email)'), true, true, true],
+        [__('Alerte de renouvellement (SMS)'), false, true, true],
+        [__('Alerte directement sur WhatsApp'), false, true, true],
+        [__('Paiement en ligne de votre formule'), false, true, true],
+        [__('Bilans téléchargeables'), false, true, true],
+        [__('Exports de suivi'), false, true, true],
+        [__('Comptes pour vos collaborateurs'), false, false, true],
+        [__('Connexion à vos outils internes'), false, false, true],
+        [__('Accompagnement dédié'), false, false, true],
+    ];
+    $faqs = [
+        [__('Comment changer de formule ?'), __('Consultez les options dans la rubrique Abonnement de votre espace client. Pour une formule Entreprise, contactez notre équipe.')],
+        [__('Les frais de démarche sont-ils compris dans ma formule ?'), __('Le catalogue indique les frais de chaque démarche. Les tarifs réduits et les frais inclus figurent dans les avantages de chaque formule lorsqu’ils sont proposés.')],
+        [__("Que faire si j’ai plus de :count véhicules ?", ['count' => $proVehicleCount]), __('Contactez notre équipe pour une formule Entreprise adaptée à votre flotte ou à plusieurs responsables.')],
+    ];
+@endphp
 
-<section class="ud-hero" id="home">
-    <div class="container">
-        <div class="row align-items-center justify-content-center">
-            <div class="col-lg-8 text-center">
-                <div class="ud-hero-content wow fadeInUp" data-wow-delay=".1s">
-                    <span class="public-kicker mb-4">{{ __('Tarifs') }}</span>
-                    <h1 class="ud-hero-title text-center">{{ __('Des formules lisibles selon votre usage') }}</h1>
-                    <p class="ud-hero-desc public-lead text-center mx-auto" style="max-width: 700px;">
-                        {{ __("Le bon choix est simple : commencer gratuitement pour suivre vos propres véhicules, passer à une formule plus complète quand le besoin grandit, ou demander une offre dédiée pour une flotte.") }}
-                    </p>
-                    <div class="d-flex flex-wrap justify-content-center gap-3 mt-4">
-                        <span class="public-pill public-pill--light">{{ __('Starter gratuit') }}</span>
-                        <span class="public-pill public-pill--light">{{ __('Professionnel dès 5 000 FCFA / mois') }}</span>
-                        <span class="public-pill public-pill--light">{{ __('Entreprise sur devis') }}</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="ud-hero-image" style="display:none;"></div>
-</section>
-
-<section class="ud-pricing" id="pricing" style="background-color: #f8f9ff; padding-top: 80px; padding-bottom: 80px;">
-    <div class="container">
-        <div class="row g-4 justify-content-center mb-5">
-            <div class="col-lg-10">
-                <div class="row g-4 align-items-start">
-                    <div class="col-lg-4">
-                        <span class="public-kicker mb-3">{{ __('Comment choisir') }}</span>
-                        <h2 class="mb-3" style="font-size: 1.9rem;">{{ __('Une lecture simple selon votre niveau de suivi') }}</h2>
-                    </div>
-                    <div class="col-lg-8">
-                        <ul class="public-line-list">
-                            <li><strong>{{ __('Starter') }}</strong><span>{{ __('Pour commencer simplement et recevoir l’aide essentielle sur vos échéances.') }}</span></li>
-                            <li><strong>{{ __('Professionnel') }}</strong><span>{{ __('Pour suivre davantage de véhicules, recevoir plus d’alertes et garder plus de visibilité.') }}</span></li>
-                            <li><strong>{{ __('Entreprise') }}</strong><span>{{ __('Pour piloter une flotte ou plusieurs responsables avec un accompagnement plus structuré.') }}</span></li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="row justify-content-center">
-            <div class="col-lg-4 col-md-6">
-                <div class="ud-single-pricing first-item wow fadeInUp" data-wow-delay=".1s">
-                    <div class="ud-pricing-header">
-                        <h3>{{ __('Starter') }}</h3>
-                        <h4>{{ __('Gratuit') }}<span></span></h4>
-                        <p class="text-muted small">{{ __('Pour démarrer seul, sans carte bancaire') }}</p>
-                    </div>
-                    <div class="ud-pricing-body">
-                        <ul>
-                            <li>{{ __('1 véhicule pris en charge') }}</li>
-                            <li>{{ __('Alertes d\'échéance par email') }}</li>
-                            <li>{{ __('Suivi simple de vos pièces essentielles') }}</li>
-                            <li>{{ __('Vue claire des documents à renouveler') }}</li>
-                            <li>{{ __('Aide par email') }}</li>
-                        </ul>
-                    </div>
-                    <div class="ud-pricing-footer">
-                        <a href="{{ route('client.register', ['plan' => 'starter']) }}" class="ud-main-btn ud-border-btn">
-                            {{ __('Commencer gratuitement') }}
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-lg-4 col-md-6">
-                <div class="ud-single-pricing active wow fadeInUp" data-wow-delay=".2s">
-                    <span class="ud-popular-tag">{{ __('Populaire') }}</span>
-                    <div class="ud-pricing-header">
-                        <h3>{{ __('Professionnel') }}</h3>
-                        <h4>5 000<span> {{ __('FCFA / mois') }}</span></h4>
-                        <p class="text-white text-opacity-75 small">{{ __('Soit 50 000 FCFA / an (2 mois offerts)') }}</p>
-                    </div>
-                    <div class="ud-pricing-body">
-                        <ul>
-                            <li>{{ __("Jusqu'à 10 véhicules pris en charge") }}</li>
-                            <li>{{ __('Alertes sur WhatsApp, SMS et email') }}</li>
-                            <li>{{ __('Suivi plus complet de vos pièces et échéances') }}</li>
-                            <li>{{ __('Paiement en ligne par Mobile Money ou carte') }}</li>
-                            <li>{{ __('Bilans téléchargeables') }}</li>
-                            <li>{{ __('Historique complet des alertes et rappels') }}</li>
-                            <li>{{ __('Assistance prioritaire') }}</li>
-                        </ul>
-                    </div>
-                    <div class="ud-pricing-footer">
-                        <a href="{{ route('client.register', ['plan' => 'pro']) }}" class="ud-main-btn ud-white-btn">
-                            {{ __('Essayer 30 jours gratuits') }}
-                        </a>
-                    </div>
+<div class="pricing-page">
+    <section class="pricing-hero" id="home" aria-labelledby="pricing-title">
+        <div class="container">
+            <div class="pricing-intro">
+                <h1 id="pricing-title">{{ __('Tarifs des démarches et forfaits') }}</h1>
+                <p>{{ __('Consultez les frais de chaque démarche et choisissez un forfait pour suivre vos véhicules et vos échéances.') }}</p>
+                <div class="pricing-jumps">
+                    <a href="#comparatif-formules">{{ __('Comparer les formules') }} <i class="bi bi-arrow-down" aria-hidden="true"></i></a>
+                    <a href="#frais-de-service">{{ __('Voir les frais par démarche') }} <i class="bi bi-arrow-down" aria-hidden="true"></i></a>
                 </div>
             </div>
 
-            <div class="col-lg-4 col-md-6">
-                <div class="ud-single-pricing last-item wow fadeInUp" data-wow-delay=".3s">
-                    <div class="ud-pricing-header">
-                        <h3>{{ __('Entreprise') }}</h3>
-                        <h4>{{ __('Sur devis') }}<span></span></h4>
-                        <p class="text-muted small">{{ __('Pour les structures qui pilotent une activité ou une flotte') }}</p>
-                    </div>
-                    <div class="ud-pricing-body">
-                        <ul>
-                            <li>{{ __('Flotte de véhicules illimitée') }}</li>
-                            <li>{{ __('Canaux d\'alerte adaptés à votre organisation') }}</li>
-                            <li>{{ __('Accès partagés selon les rôles') }}</li>
-                            <li>{{ __('Suivi centralisé de toute la flotte') }}</li>
-                            <li>{{ __('Connexion possible à vos outils internes') }}</li>
-                            <li>{{ __('Accompagnement dédié') }}</li>
-                            <li>{{ __('Ligne prioritaire') }}</li>
-                        </ul>
-                    </div>
-                    <div class="ud-pricing-footer">
-                        <a href="{{ route('public.contact') }}" class="ud-main-btn ud-border-btn">
-                            {{ __('Demander un devis') }}
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="row justify-content-center mt-4">
-            <div class="col-lg-10">
-                <div class="d-flex flex-wrap justify-content-center gap-4 text-muted small pt-3 border-top">
-                    @foreach([__('Sans engagement — résiliez à tout moment'), __('Vos informations restent protégées'), __('Support disponible du lundi au vendredi')] as $g)
-                        <div class="d-flex align-items-center gap-2">
-                            <i class="lni lni-checkmark-circle text-success"></i>
-                            {{ $g }}
-                        </div>
+            <section id="pricing" aria-labelledby="pricing-plans-title">
+                <h2 class="visually-hidden" id="pricing-plans-title">{{ __('Forfaits de suivi') }}</h2>
+                <div class="pricing-plan-grid">
+                    @foreach ($plans as $code => $plan)
+                        <article class="pricing-plan{{ $code === 'pro' ? ' pricing-plan--featured' : '' }}" aria-labelledby="pricing-plan-{{ $code }}">
+                            <header class="pricing-plan-head">
+                                <h3 id="pricing-plan-{{ $code }}">{{ $plan['title'] }}</h3>
+                                <p class="pricing-plan-summary">{{ $plan['summary'] }}</p>
+                                <p class="pricing-plan-price">
+                                    <strong>{{ $plan['headline'] }}</strong>
+                                    @isset($plan['unit'])
+                                        <span>{{ $plan['unit'] }}</span>
+                                    @endisset
+                                </p>
+                                @isset($plan['note'])
+                                    <p class="pricing-plan-note">{{ $plan['note'] }}</p>
+                                @endisset
+                            </header>
+                            <ul class="pricing-plan-features" role="list">
+                                @foreach ($plan['features'] as $feature)
+                                    <li><i class="bi bi-check2" aria-hidden="true"></i><span>{{ $feature }}</span></li>
+                                @endforeach
+                            </ul>
+                            <a class="pricing-action" href="{{ $plan['url'] }}">
+                                {{ $plan['action'] }} <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                            </a>
+                        </article>
                     @endforeach
                 </div>
-            </div>
+            </section>
         </div>
-    </div>
-</section>
+    </section>
 
-<section class="ud-features py-5" style="background:#fff;">
-    <div class="container">
-        <div class="row justify-content-center">
-            <div class="col-lg-10">
-                <div class="ud-section-title text-center mx-auto">
-                    <h2>{{ __('Comparaison détaillée') }}</h2>
-                    <p>{{ __('Ce que chaque formule vous aide à faire, selon votre niveau de suivi.') }}</p>
-                </div>
+    <x-service-fees :fees="$serviceFees" :plan-offers="$planServiceOffers" />
 
-                <div class="table-responsive rounded-4 overflow-hidden border shadow-sm">
-                    <table class="table table-bordered mb-0 text-center align-middle bg-white">
-                        <thead class="table-dark">
-                            <tr>
-                                <th class="text-start py-3 px-4">{{ __('Ce que vous obtenez') }}</th>
-                                <th class="py-3">{{ __('Starter') }}<br><small class="fw-normal text-secondary">{{ __('Gratuit') }}</small></th>
-                                <th class="py-3 table-primary">{{ __('Professionnel') }}<br><small class="fw-normal">5 000 FCFA/mois</small></th>
-                                <th class="py-3">{{ __('Entreprise') }}<br><small class="fw-normal text-secondary">{{ __('Sur devis') }}</small></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @php
-                                $rows = [
-                                    ['label' => __('Taille de la flotte automobile'), 'starter' => '1 véhicule', 'pro' => __("Jusqu'à 10 véhicules"), 'enterprise' => __('Illimitée')],
-                                    ['label' => __('Suivi de vos pièces et échéances'), 'starter' => __('Essentiel'), 'pro' => __('Complet'), 'enterprise' => __('Centralisé')],
-                                    ['label' => __('Alerte de renouvellement (Email)'), 'starter' => true, 'pro' => true, 'enterprise' => true],
-                                    ['label' => __('Alerte de renouvellement (SMS)'), 'starter' => false, 'pro' => true, 'enterprise' => true],
-                                    ['label' => __('Alerte directement sur WhatsApp'), 'starter' => false, 'pro' => true, 'enterprise' => true],
-                                    ['label' => __('Paiement en ligne de votre formule'), 'starter' => false, 'pro' => true, 'enterprise' => true],
-                                    ['label' => __('Bilans téléchargeables'), 'starter' => false, 'pro' => true, 'enterprise' => true],
-                                    ['label' => __('Exports de suivi'), 'starter' => false, 'pro' => true, 'enterprise' => true],
-                                    ['label' => __('Comptes pour vos collaborateurs'), 'starter' => false, 'pro' => false, 'enterprise' => true],
-                                    ['label' => __('Connexion à vos outils internes'), 'starter' => false, 'pro' => false, 'enterprise' => true],
-                                    ['label' => __('Accompagnement dédié'), 'starter' => false, 'pro' => false, 'enterprise' => true],
-                                ];
-                            @endphp
-                            @foreach ($rows as $row)
-                                <tr>
-                                    <td class="text-start px-4 fw-medium">{{ $row['label'] }}</td>
-                                    @foreach (['starter', 'pro', 'enterprise'] as $plan)
-                                        <td class="{{ $plan === 'pro' ? 'table-primary' : '' }}">
-                                            @if (is_bool($row[$plan]))
-                                                @if ($row[$plan])
-                                                    <i class="lni lni-checkmark-circle text-success fs-5"></i>
-                                                @else
-                                                    <i class="lni lni-close text-secondary opacity-50"></i>
-                                                @endif
-                                            @else
-                                                <span class="fw-semibold {{ $plan === 'pro' ? 'text-primary' : '' }}">{{ $row[$plan] }}</span>
-                                            @endif
-                                        </td>
-                                    @endforeach
-                                </tr>
+    <section class="pricing-comparison" id="comparatif-formules" aria-labelledby="pricing-compare-title">
+        <div class="container">
+            <h2 id="pricing-compare-title">{{ __('Comparaison détaillée') }}</h2>
+            <div class="pricing-table-frame">
+                <table class="pricing-table" role="table" aria-labelledby="pricing-compare-title">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th class="pricing-row-heading" scope="col" role="columnheader">{{ __('Fonctionnalité') }}</th>
+                            @foreach ($plans as $code => $plan)
+                                <th scope="col" role="columnheader" @class(['pricing-cell-pro' => $code === 'pro'])>{{ $plan['title'] }}</th>
                             @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                        </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                        @foreach ($comparison as [$feature, $starter, $pro, $enterprise])
+                            <tr role="row">
+                                <th class="pricing-row-heading" scope="row" role="rowheader">{{ $feature }}</th>
+                                @foreach ([$starter, $pro, $enterprise] as $value)
+                                    <td role="cell" @class(['pricing-cell-pro' => $loop->index === 1])>
+                                        @if (is_bool($value))
+                                            <i @class(['bi', 'bi-check2 pricing-included' => $value, 'bi-dash pricing-excluded' => ! $value]) aria-hidden="true"></i>
+                                            <span class="visually-hidden">{{ $value ? __('Compris dans la formule') : __('Non compris dans la formule') }}</span>
+                                        @else
+                                            {{ $value }}
+                                        @endif
+                                    </td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
         </div>
-    </div>
-</section>
+    </section>
 
-<section class="ud-pricing py-5" id="faq">
-    <div class="container">
-        <div class="row justify-content-center">
-            <div class="col-lg-8">
-                <div class="ud-section-title text-center mx-auto">
-                    <span>FAQ</span>
-                    <h2>{{ __('Questions fréquentes') }}</h2>
-                    <p>{{ __('Les réponses ci-dessous aident surtout à choisir la bonne formule avant de créer un compte ou de contacter l’équipe.') }}</p>
-                </div>
-
-                @php
-                    $faqs = [
-                        ['q' => __('Puis-je changer de formule à tout moment ?'), 'a' => __("Oui. Vous pouvez passer à une formule supérieure ou inférieure à n'importe quel moment depuis votre espace client. La facturation est ajustée selon la période en cours.")],
-                        ['q' => __("Y a-t-il un engagement de durée ?"), 'a' => __('Non. Toutes nos formules sont sans engagement. Vous pouvez résilier à tout moment.')],
-                        ['q' => __('La formule Starter est-elle vraiment gratuite ?'), 'a' => __("Oui, sans limite de temps. Elle permet de démarrer avec 1 véhicule et les rappels essentiels pour rester à jour.")],
-                        ['q' => __("Que faire si j'ai plus de 10 véhicules ?"), 'a' => __('Au-delà de 10 véhicules ou si plusieurs responsables doivent intervenir, contactez notre équipe pour une formule Entreprise adaptée.')],
-                    ];
-                @endphp
-
-                <div class="accordion" id="faqAccordion">
-                    @foreach ($faqs as $i => $faq)
-                        <div class="ud-single-faq wow fadeInUp" data-wow-delay=".1s">
-                            <div class="accordion-item border-0">
-                                <h2 class="accordion-header">
-                                    <button class="ud-faq-btn accordion-button {{ $i !== 0 ? 'collapsed' : '' }} fw-semibold"
-                                            type="button"
-                                            data-bs-toggle="collapse"
-                                            data-bs-target="#faq{{ $i }}"
-                                            aria-expanded="{{ $i === 0 ? 'true' : 'false' }}">
-                                        {{ $faq['q'] }}
-                                    </button>
-                                </h2>
-                                <div id="faq{{ $i }}" class="accordion-collapse collapse {{ $i === 0 ? 'show' : '' }}" data-bs-parent="#faqAccordion">
-                                    <div class="accordion-body text-muted">{{ $faq['a'] }}</div>
-                                </div>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
+    <section class="pricing-faq" id="faq" aria-labelledby="pricing-faq-title">
+        <div class="container pricing-faq-grid">
+            <div>
+                <h2 id="pricing-faq-title">{{ __('Questions fréquentes') }}</h2>
+                <a class="pricing-faq-contact" href="{{ route('public.contact', ['subject' => 'tarifs']) }}#formulaire-contact">
+                    {{ __('Parler à l’équipe') }} <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </a>
+            </div>
+            <div class="pricing-faq-list">
+                @foreach ($faqs as [$question, $answer])
+                    <details>
+                        <summary>
+                            <span>{{ $question }}</span>
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                        </summary>
+                        <p>{{ $answer }}</p>
+                    </details>
+                @endforeach
             </div>
         </div>
-    </div>
-</section>
-
-<section class="ud-cta">
-    <div class="container">
-        <div class="row align-items-center">
-            <div class="col-lg-7">
-                <div class="ud-cta-content wow fadeInUp" data-wow-delay=".1s">
-                    <h2 class="ud-cta-title">{{ __('Choisissez votre formule puis passez à l’action') }}</h2>
-                    <p class="ud-cta-desc">{{ __('Créer un compte si vous démarrez côté particulier, essayer la formule Professionnel si votre usage se structure, ou demander un devis pour une flotte.') }}</p>
-                </div>
-            </div>
-            <div class="col-lg-5">
-                <div class="ud-cta-btn wow fadeInUp" data-wow-delay=".2s">
-                    <a class="ud-main-btn ud-white-btn" href="{{ route('client.register', ['plan' => 'starter']) }}">{{ __('Créer mon espace') }}</a>
-                    <a class="ud-main-btn ud-link-btn" href="{{ route('public.contact') }}">
-                        {{ __('Parler à l’équipe') }} <i class="lni lni-arrow-right ms-1"></i>
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
+    </section>
+</div>
 @endsection

@@ -3,20 +3,18 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\BaseController;
+use App\Models\Document;
+use App\Models\Vehicle;
+use App\Services\DocumentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Models\Document;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 class DocumentController extends BaseController
 {
-    protected $documentService;
-
-    public function __construct(\App\Services\DocumentService $documentService)
-    {
-        $this->documentService = $documentService;
-    }
+    public function __construct(private readonly DocumentService $documentService) {}
 
     /**
      * Display a listing of the documents.
@@ -27,6 +25,8 @@ class DocumentController extends BaseController
      */
     public function index(Request $request): JsonResponse
     {
+        $this->authorize('viewAny', Document::class);
+
         $user = $request->user();
         $query = Document::query();
 
@@ -44,7 +44,10 @@ class DocumentController extends BaseController
             $query->where('vehicle_id', $request->vehicle_id);
         }
 
-        $documents = $query->with('vehicle:id,immatriculation,marque,modele')->latest()->get();
+        $documents = $query
+            ->with(['vehicle' => fn ($vehicle) => $vehicle->select('id', 'immatriculation', 'make as marque', 'model as modele')])
+            ->latest()
+            ->get();
 
         return $this->sendResponse($documents, 'Documents retrieved successfully.');
     }
@@ -57,6 +60,10 @@ class DocumentController extends BaseController
      */
     public function store(Request $request): JsonResponse
     {
+        if (Gate::denies('create', Document::class)) {
+            return $this->sendError('Unauthorized.', [], 403);
+        }
+
         $validator = Validator::make($request->all(), [
             'vehicle_id' => 'required|exists:vehicles,id',
             'type' => ['required', Rule::in(['assurance', 'visite_technique', 'vignette', 'carte_grise', 'permis', 'autre'])],
@@ -71,20 +78,20 @@ class DocumentController extends BaseController
             return $this->sendError('Validation Error.', $validator->errors()->toArray(), 422);
         }
 
-        // Authorization check: User must own the vehicle (if not admin)
-        $user = $request->user();
-        if (!$user->isBackofficeUser()) {
-            $ownsVehicle = $user->vehicles()->where('vehicles.id', $request->vehicle_id)->exists();
-            if (!$ownsVehicle) {
-                return $this->sendError('Unauthorized. You do not own this vehicle.', [], 403);
-            }
+        $vehicle = Vehicle::query()->find($validator->validated()['vehicle_id']);
+        if ($vehicle === null) {
+            return $this->sendError('Vehicle not found.');
+        }
+
+        if (Gate::denies('createForVehicle', [Document::class, $vehicle])) {
+            return $this->sendError('Unauthorized. You do not own this vehicle.', [], 403);
         }
 
         try {
             // Use Service
             $document = $this->documentService->create(
-                userId:     (int) $user->id,
-                vehicleId:  (int) $request->vehicle_id,
+                userId:     (int) $vehicle->user_id,
+                vehicleId:  $vehicle->id,
                 type:       $request->type,
                 title:      $request->title ?? null,
                 expiryDate: $request->expiry_date ?? null,
@@ -106,21 +113,20 @@ class DocumentController extends BaseController
      * @param int $id
      * @return JsonResponse
      */
-    public function destroy(Request $request, $id): JsonResponse
+    public function destroy($id): JsonResponse
     {
+        if (Gate::denies('deleteAny', Document::class)) {
+            return $this->sendError('Unauthorized.', [], 403);
+        }
+
         $document = Document::find($id);
 
         if (!$document) {
             return $this->sendError('Document not found.');
         }
 
-        // Authorization
-        $user = $request->user();
-        if (!$user->isBackofficeUser()) {
-            $ownsVehicle = $user->vehicles()->where('vehicles.id', $document->vehicle_id)->exists();
-            if (!$ownsVehicle) {
-                return $this->sendError('Unauthorized.', [], 403);
-            }
+        if (Gate::denies('delete', $document)) {
+            return $this->sendError('Unauthorized.', [], 403);
         }
 
         try {

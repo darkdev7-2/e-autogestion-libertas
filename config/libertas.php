@@ -11,6 +11,10 @@ return [
     | réécriture Apache racine vers le dossier public/.
     */
     'deployment_mode' => env('LIBERTAS_DEPLOYMENT_MODE', 'standard'),
+    'admin_list_per_page' => 8,
+
+    'starter_included_vehicles' => 2,
+    'pro_included_vehicles' => 10,
 
     /*
     |--------------------------------------------------------------------------

@@ -34,6 +34,7 @@ class UpdateVehicleRequest extends FormRequest
             'model'          => ['required', 'string', 'min:2', 'max:120'],
             'year'           => ['nullable', 'integer', 'min:1980', 'max:' . (date('Y') + 1)],
             'immatriculation' => [
+                Rule::excludeIf(! ($this->user()?->isBackofficeUser() ?? false)),
                 'required',
                 'string',
                 'max:20',

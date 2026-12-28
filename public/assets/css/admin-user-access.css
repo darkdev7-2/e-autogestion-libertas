@@ -1,0 +1,220 @@
+.user-access-workspace {
+    container-type: inline-size;
+    margin-bottom: 1.5rem;
+}
+
+.user-access-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .625rem;
+    margin-bottom: 1rem;
+}
+
+.user-access-shortcut {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    column-gap: .625rem;
+    min-height: 68px;
+    padding: .75rem;
+    color: var(--admin-ink);
+    text-decoration: none;
+}
+
+.user-access-shortcut .admin-record-icon {
+    grid-row: span 2;
+    align-self: center;
+    width: 2rem;
+    height: 2rem;
+}
+
+.user-access-shortcut span:not(.admin-record-icon) {
+    color: var(--admin-muted);
+    font-size: .8125rem;
+    line-height: 1.2;
+}
+
+.user-access-shortcut strong {
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+}
+
+.admin-workspace .user-access-shortcut:is(:hover, [aria-current="true"]) {
+    border-color: var(--admin-link);
+    color: var(--admin-link);
+}
+
+.admin-workspace .user-access-shortcut[aria-current="true"] {
+    background: var(--admin-tint);
+}
+
+.user-access-count {
+    margin: 0;
+    padding: .625rem 1rem;
+    color: var(--admin-muted);
+    font-size: .8125rem;
+    font-weight: 500;
+}
+
+.admin-workspace .user-access-table {
+    table-layout: fixed;
+}
+
+.user-access-table th:nth-child(2) {
+    width: 16%;
+}
+
+.user-access-table th:nth-child(3) {
+    width: 15%;
+}
+
+.user-access-table th:last-child {
+    width: 29%;
+}
+
+.user-access-identity {
+    display: flex;
+    align-items: flex-start;
+    gap: .625rem;
+    min-width: 0;
+}
+
+.user-access-initials {
+    width: 2rem;
+    height: 2rem;
+    flex-basis: 2rem;
+    font-size: .875rem;
+}
+
+.user-access-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 .5rem;
+    overflow-wrap: anywhere;
+}
+
+.user-access-name small,
+.user-access-meta {
+    color: var(--admin-muted);
+    font-size: .8125rem;
+}
+
+.user-access-email-pending {
+    margin-top: .25rem;
+}
+
+.user-access-actions {
+    align-items: flex-start;
+    gap: .375rem;
+}
+
+.user-access-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    min-height: 34px;
+}
+
+.user-access-more > summary {
+    list-style: none;
+}
+
+.user-access-more > summary::-webkit-details-marker {
+    display: none;
+}
+
+.user-access-more[open] > summary i {
+    transform: rotate(180deg);
+}
+
+.user-access-delete {
+    padding-top: .375rem;
+}
+
+.user-access-editor {
+    width: min(100%, 48rem);
+    margin-bottom: 1.5rem;
+}
+
+.user-edit-form .card-body {
+    display: grid;
+    gap: 1rem;
+    padding: clamp(1rem, 2vw, 1.25rem);
+}
+
+.admin-edit-dialog .user-edit-form .card-body {
+    padding: 0;
+}
+
+.user-edit-form fieldset {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.user-edit-form legend {
+    float: none;
+    width: 100%;
+    margin-bottom: .625rem;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.user-edit-form fieldset + fieldset legend {
+    padding-top: .75rem;
+    border-top: 1px solid var(--admin-border);
+}
+
+.user-edit-form .form-label {
+    font-weight: 500;
+}
+
+.user-edit-fields {
+    display: grid;
+    gap: .625rem 1rem;
+}
+
+.user-edit-form .card-footer {
+    padding: .875rem 1.25rem;
+    border-top: 1px solid var(--admin-border);
+}
+
+@media (min-width: 576px) {
+    .user-edit-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .user-edit-full {
+        grid-column: 1 / -1;
+    }
+}
+
+@container (max-width: 35rem) {
+    .user-access-filters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .user-access-filters > :is(.admin-list-search, .admin-filter-actions) {
+        grid-column: 1 / -1;
+    }
+}
+
+@container (max-width: 24rem) {
+    .user-access-shortcuts {
+        gap: .375rem;
+    }
+
+    .user-access-shortcut {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: .125rem;
+        padding: .625rem;
+    }
+
+    .user-access-shortcut .admin-record-icon {
+        display: none;
+    }
+}

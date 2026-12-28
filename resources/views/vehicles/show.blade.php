@@ -33,6 +33,11 @@
                 <p class="text-muted mb-0">{{ __('Suivez les documents, rappels et actions utiles de ce véhicule depuis une vue unique.') }}</p>
             </div>
             <div class="ms-auto d-flex flex-wrap gap-2 flex-shrink-0">
+                @can('create', \App\Models\ServiceRequest::class)
+                    <a href="{{ route('client.requests.create', ['vehicle_id' => $vehicle->id]) }}" class="btn btn-outline-primary fw-semibold">
+                        <i class="bi bi-tools me-1" aria-hidden="true"></i>{{ __('client_portal.request_service') }}
+                    </a>
+                @endcan
                 @can('createForVehicle', [\App\Models\Document::class, $vehicle])
                     <a href="{{ route('documents.create', ['vehicle_id' => $vehicle->id]) }}" class="btn btn-primary fw-bold">
                         <i class="bi bi-plus-lg me-1"></i>{{ __('Ajouter un document') }}
@@ -46,6 +51,17 @@
             </div>
         </div>
     </div>
+
+    @if (auth()->user()->hasAppRole('client'))
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <a class="btn btn-outline-primary" href="{{ route('public.nearby.index', ['service' => 'lavage', 'vehicule' => $vehicle->type_vehicule]) }}">
+                <i class="bi bi-droplet" aria-hidden="true"></i> {{ __('nearby.find_wash') }}
+            </a>
+            <a class="btn btn-outline-primary" href="{{ route('public.nearby.index', ['service' => 'garage', 'vehicule' => $vehicle->type_vehicule]) }}">
+                <i class="bi bi-tools" aria-hidden="true"></i> {{ __('nearby.find_garage') }}
+            </a>
+        </div>
+    @endif
 
     <div class="rounded-3 overflow-hidden mb-4" style="background:linear-gradient(135deg,#0f1623 0%,#1e3a5f 100%);">
         <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-sm-between gap-3 px-4 py-4">

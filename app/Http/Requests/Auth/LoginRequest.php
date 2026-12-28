@@ -3,9 +3,9 @@
 namespace App\Http\Requests\Auth;
 
 use App\Models\User;
+use App\Support\ClientPhone;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -46,7 +46,7 @@ class LoginRequest extends FormRequest
         return [
             'email' => ['required', 'string'], // Removed 'email' rule to allow phone
             'password' => ['required', 'string'],
-            'auth_space' => ['required', 'string', 'in:client,partner,admin'],
+            'auth_space' => ['required', 'string', 'in:client,partner,admin,commercial'],
         ];
     }
 
@@ -55,7 +55,7 @@ class LoginRequest extends FormRequest
      *
      * @throws \Illuminate\Validation\ValidationException
      */
-    public function authenticate(): void
+    public function authenticate(): User
     {
         $this->ensureIsNotRateLimited();
 
@@ -72,8 +72,6 @@ class LoginRequest extends FormRequest
                     'email' => trans('auth.failed'),
                 ]);
             }
-
-            Auth::login($user, $this->boolean('remember'));
         } catch (\Illuminate\Database\QueryException $e) {
             Log::critical('Authentication failed because the database is unavailable.', [
                 'error' => $e->getMessage(),
@@ -85,23 +83,20 @@ class LoginRequest extends FormRequest
         }
 
         // Status Check
-        $user = Auth::user();
-        if (! $user instanceof User || ! $user->isActive()) {
-            Auth::logout();
+        if (! $user->isActive()) {
             throw ValidationException::withMessages([
                 'email' => 'Votre compte a été désactivé. Contactez le support.',
             ]);
         }
 
-        $allowedRoles = match ($space) {
-            'admin' => User::backofficeRoles(),
-            'partner' => ['partner'],
-            default => ['client'],
+        $canUseSpace = match ($space) {
+            'admin' => $user->isBackofficeUser() || $user->isCommercialUser(),
+            'partner' => $user->hasAppRole('partner'),
+            'commercial' => $user->hasAppRole('commercial'),
+            default => $user->hasAppRole('client'),
         };
 
-        if (! $user->hasAnyAppRole($allowedRoles)) {
-            Auth::logout();
-
+        if (! $canUseSpace) {
             throw ValidationException::withMessages([
                 'email' => __('Ces identifiants ne permettent pas d’accéder à cet espace.'),
             ]);
@@ -112,6 +107,8 @@ class LoginRequest extends FormRequest
         $user->syncAppRole();
 
         RateLimiter::clear($this->throttleKey());
+
+        return $user;
     }
 
     private function resolveUserForLogin(string $login): ?User
@@ -120,6 +117,10 @@ class LoginRequest extends FormRequest
             return User::query()
                 ->whereRaw('LOWER(email) = ?', [Str::lower($login)])
                 ->first();
+        }
+
+        if ($this->input('auth_space') === 'client') {
+            return ClientPhone::find($login);
         }
 
         return User::query()
@@ -174,6 +175,10 @@ class LoginRequest extends FormRequest
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')) . '|' . $this->input('auth_space', 'client') . '|' . $this->ip());
+        $login = (string) $this->input('email');
+        if ($this->input('auth_space') === 'client' && ! filter_var($login, FILTER_VALIDATE_EMAIL)) {
+            $login = ClientPhone::key($login);
+        }
+        return Str::transliterate(Str::lower($login) . '|' . $this->input('auth_space', 'client') . '|' . $this->ip());
     }
 }

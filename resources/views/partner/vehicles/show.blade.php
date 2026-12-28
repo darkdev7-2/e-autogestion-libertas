@@ -181,9 +181,9 @@
                                     <div class="fw-semibold text-dark">{{ $serviceRequest->referenceNumber() }}</div>
                                     <div class="small text-muted">{{ ucfirst(str_replace('_', ' ', $serviceRequest->type_prestation)) }}</div>
                                 </td>
-                                <td><x-request.status-badge :status="$serviceRequest->status" /></td>
+                                <td><x-request.status-badge :status="$serviceRequest->status" :no-charge="$serviceRequest->hasNoChargeQuote()" /></td>
                                 <td>
-                                    @if($serviceRequest->amount)
+                                    @if($serviceRequest->amount !== null)
                                         <span class="fw-bold text-dark">{{ number_format((float) $serviceRequest->amount, 0, ',', ' ') }} FCFA</span>
                                     @else
                                         <span class="small text-muted">{{ __('Montant à définir') }}</span>

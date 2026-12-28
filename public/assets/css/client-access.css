@@ -1,0 +1,180 @@
+.client-access {
+    display: grid;
+    align-items: stretch;
+    gap: clamp(1.25rem, 3vw, 2.5rem);
+    max-width: 72rem;
+    padding-block: clamp(1.75rem, 5vw, 4.5rem);
+}
+
+.client-access-panel {
+    min-width: 0;
+    border: 1px solid var(--autosur-line);
+    border-radius: 1rem;
+    background: #fff;
+    padding: clamp(1.25rem, 3vw, 2.5rem);
+}
+
+.client-access-panel h1 {
+    margin: 0 0 .65rem;
+    color: var(--autosur-ink);
+    font-size: clamp(2rem, 3.5vw, 2.75rem);
+    font-weight: 750;
+    line-height: 1.08;
+    letter-spacing: -.03em;
+}
+
+.client-access-intro { margin: 0 0 1.5rem; color: var(--autosur-muted); }
+.client-access-form { display: grid; gap: 1rem; }
+.client-access-form .form-label { margin-bottom: .35rem; color: var(--autosur-ink); font-weight: 700; }
+.client-access-form .form-control { min-height: 3rem; border-radius: .5rem; padding: .6rem .75rem; }
+.client-access-options { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem .75rem; }
+.client-access-options .form-check { margin-bottom: 0; }
+
+.client-access-panel a {
+    color: var(--autosur-blue-deep);
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: .18em;
+}
+
+.client-access-panel :is(a, button, input):focus-visible { outline: 2px solid var(--autosur-blue-deep); outline-offset: 3px; }
+.client-access-submit {
+    min-height: 3rem;
+    padding: .7rem 1rem;
+    border-radius: .5rem;
+    background: var(--autosur-blue-deep);
+    color: #fff;
+    font-weight: 700;
+}
+.client-access-submit:hover, .client-access-submit:focus-visible { background: #193883; color: #fff; }
+.client-access-secondary { margin: 1.5rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--autosur-line); }
+.client-access-visual { display: none; }
+
+.client-access.client-access--single {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 43rem;
+    padding: clamp(1.75rem, 4.5vw, 3.5rem) 1rem;
+}
+.client-access--single .client-access-panel {
+    border: 0;
+    background: transparent;
+    padding: 0;
+}
+.client-access--single h1 {
+    font-size: clamp(1.75rem, 4vw, 2.375rem);
+    font-weight: 700;
+    margin-bottom: .6rem;
+}
+.client-access--single .client-access-intro { margin-bottom: 1.125rem; }
+.client-registration-plan {
+    display: inline-block;
+    padding: .225rem .65rem;
+    border-radius: .35rem;
+    background: #e9eefc;
+    color: var(--autosur-blue-deep);
+    font-size: .875rem;
+    font-weight: 700;
+    line-height: 1.4;
+}
+.client-registration-form {
+    padding: clamp(1rem, 4vw, 1.75rem);
+    border: 1px solid var(--autosur-line);
+    border-radius: .9rem;
+    background: #fff;
+    box-shadow: 0 .25rem 1rem rgb(17 29 55 / 5%);
+}
+.client-registration-fields { display: grid; gap: .9rem; }
+.client-registration-fields > .form-text {
+    margin-top: -.5rem;
+    color: var(--autosur-muted);
+    line-height: 1.4;
+}
+.client-registration-code summary {
+    width: fit-content;
+    max-width: 100%;
+    padding: .25rem 0;
+    color: var(--autosur-blue-deep);
+    cursor: pointer;
+    font-size: .93rem;
+    font-weight: 650;
+}
+.client-registration-code summary:focus-visible {
+    outline: 2px solid var(--autosur-blue-deep);
+    outline-offset: 3px;
+    border-radius: .2rem;
+}
+.client-registration-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem 1rem;
+    justify-content: space-between;
+    border-top: 1px solid var(--autosur-line);
+    padding-top: 1rem;
+}
+.client-registration-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .75rem;
+}
+.client-registration-actions p { margin: 0; color: var(--autosur-muted); font-size: .9375rem; }
+.client-registration-next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .4rem .875rem;
+    padding-top: 1rem;
+}
+.client-registration-next h2 { font-size: .9rem; font-weight: 700; margin: 0; color: var(--autosur-ink); }
+.client-registration-next ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .875rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+.client-registration-next li { display: flex; align-items: baseline; gap: .375rem; color: var(--autosur-muted); font-size: .9rem; }
+.client-registration-next li i { color: var(--autosur-blue-deep); }
+
+@media (max-width: 575.98px) {
+    .client-registration-actions { display: grid; gap: .625rem; justify-content: stretch; }
+    .client-registration-actions p { text-align: center; }
+}
+
+.client-access-next {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .65rem;
+    border-radius: .5rem;
+    background: #eef3ff;
+    color: var(--autosur-ink);
+    overflow-wrap: anywhere;
+    padding: .8rem 1rem;
+}
+.client-access-next > i { color: var(--autosur-blue-deep); }
+.client-access-next p { margin: .15rem 0 0; }
+.client-access-intro { overflow-wrap: anywhere; }
+
+@media (min-width: 576px) {
+    .client-registration-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .client-registration-wide { grid-column: 1 / -1; }
+}
+
+@media (min-width: 992px) {
+    .client-access { grid-template-columns: minmax(0, .95fr) minmax(0, 1.15fr); }
+    .client-access-visual {
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) auto;
+        overflow: hidden;
+        border-radius: 1rem;
+        background: #101b33;
+        color: #fff;
+    }
+    .client-access-visual picture { position: relative; min-height: 16rem; }
+    .client-access-visual img { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; }
+    .client-access-caption { padding: 1.2rem 1.6rem 1.4rem; border-top: .25rem solid var(--autosur-coral); }
+    .client-access-caption h2 { margin: 0 0 .2rem; color: inherit; font-size: clamp(1.45rem, 2.5vw, 2rem); font-weight: 700; }
+    .client-access-caption p { margin: 0; color: #e0e9fa; }
+}

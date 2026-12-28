@@ -45,7 +45,7 @@ class StoreVehicleRequest extends FormRequest
             'vin'            => ['nullable', 'string', 'max:120'],
             'type_vehicule'  => ['required', 'in:auto,moto,tricycle,camion'],
             'statut'         => ['required', 'in:actif,archive'],
-            'user_id'        => ['sometimes', 'integer', 'exists:users,id'],
+            'user_id'        => ['sometimes', 'integer', Rule::exists('users', 'id')->withoutTrashed()],
         ];
     }
 

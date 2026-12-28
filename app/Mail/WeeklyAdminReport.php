@@ -21,6 +21,7 @@ class WeeklyAdminReport extends Mailable implements ShouldQueue
     public function __construct(array $stats)
     {
         $this->stats = $stats;
+        $this->locale('fr');
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Client;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePaymentRequest;
 use App\Models\Payment;
+use App\Models\ServiceRequest;
 use App\Services\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,8 +20,18 @@ class PaymentController extends Controller
     {
         $this->authorize('viewClientPortal', Payment::class);
 
+        $statuses = ['pending', 'approved', 'failed', 'cancelled', 'refunded'];
+        $status = $request->query('status');
+        $status = in_array($status, $statuses, true) ? $status : null;
+        $payments = $this->paymentService->paginateForUser($request->user(), 8, $status);
+        if ($status !== null) {
+            $payments->appends(['status' => $status]);
+        }
+
         return view('client.payments.index', [
-            'payments' => $this->paymentService->paginateForUser($request->user()),
+            'payments' => $payments,
+            'statuses' => $statuses,
+            'status' => $status,
         ]);
     }
 
@@ -28,19 +39,13 @@ class PaymentController extends Controller
     {
         $this->authorize('viewClientPortal', Payment::class);
 
-        $serviceRequestId = $request->integer('service_request_id') ?: null;
-        $serviceRequest = $serviceRequestId
-            ? $request->user()->serviceRequests()->findOrFail($serviceRequestId)
-            : null;
-        $amountOverride = $serviceRequest ? $serviceRequest->amount : null;
+        $serviceRequest = $this->selectedPayableRequest($request);
 
         return view('client.payments.create', [
-            'paymentMethods' => $this->paymentService->availableFedapayMethods(),
-            'reminders' => $this->paymentService->pendingRemindersForUser($request->user()),
-            'selectedReminderId' => $request->integer('reminder_id') ?: null,
-            'selectedServiceRequestId' => $serviceRequestId,
+            'fedapayAvailable' => $this->paymentService->fedapayCheckoutAvailable(),
+            'reminders' => $serviceRequest ? collect() : $this->paymentService->pendingRemindersForUser($request->user()),
+            'selectedReminderId' => $serviceRequest ? null : ($request->integer('reminder_id') ?: null),
             'serviceRequest' => $serviceRequest,
-            'amountOverride' => $amountOverride,
         ]);
     }
 
@@ -50,28 +55,28 @@ class PaymentController extends Controller
         $this->authorize('create', Payment::class);
 
         $validated = $request->validated();
+        $serviceRequest = $this->selectedPayableRequest($request);
 
         try {
             $result = $this->paymentService->initiate(
                 user: $request->user(),
-                amount: (float) $validated['amount'],
-                description: $validated['description'],
+                amount: (float) ($serviceRequest ? $serviceRequest->amount : $validated['amount']),
+                description: $serviceRequest
+                    ? __('Paiement du devis :reference', ['reference' => $serviceRequest->referenceNumber()])
+                    : $validated['description'],
                 gatewayName: 'fedapay',
                 callbackUrl: route('client.payments.success'),
                 cancelUrl: route('client.payments.cancelled'),
-                reminderId: $validated['reminder_id'] ?? null,
-                serviceRequestId: $validated['service_request_id'] ?? null,
-                currency: $validated['currency'] ?? 'XOF',
-                metadata: [
-                    'purpose' => 'client_payment',
-                    'fedapay_payment_method' => $validated['payment_method'],
-                ],
+                reminderId: $serviceRequest ? null : ($validated['reminder_id'] ?? null),
+                serviceRequestId: $serviceRequest?->id,
+                currency: $serviceRequest ? 'XOF' : ($validated['currency'] ?? 'XOF'),
+                metadata: ['purpose' => 'client_payment'],
             );
         } catch (\Throwable $exception) {
             Log::error('Client payment initiation failed.', [
                 'user_id' => $request->user()->id,
                 'gateway' => $validated['gateway'] ?? null,
-                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
 
             return redirect()
@@ -83,19 +88,51 @@ class PaymentController extends Controller
         return redirect()->away($result['redirect_url']);
     }
 
+    private function selectedPayableRequest(Request $request): ?ServiceRequest
+    {
+        $id = $request->integer('service_request_id');
+        if ($id === 0) {
+            return null;
+        }
+
+        $serviceRequest = $request->user()->serviceRequests()->findOrFail($id);
+        $this->authorize('pay', $serviceRequest);
+
+        return $serviceRequest;
+    }
+
     public function show(Request $request, Payment $payment): View
     {
         $this->authorize('viewClientPortal', Payment::class);
         $this->authorize('view', $payment);
 
+        $client = $request->user();
+        $payment = $this->paymentService->show($payment, $client);
+        $linkedQuote = $payment->payable_type === ServiceRequest::class
+            ? $client->serviceRequests()->find($payment->payable_id)
+            : null;
+        $reminder = $payment->reminder;
+
         return view('client.payments.show', [
-            'payment' => $this->paymentService->show($payment, $request->user()),
+            'payment' => $payment,
+            'linkedQuote' => $linkedQuote,
+            'linkedReminder' => (int) $reminder?->vehicle?->user_id === $client->id ? $reminder : null,
         ]);
     }
 
-    public function success(): View
+    public function success(Request $request): View|RedirectResponse
     {
         $this->authorize('viewClientPortal', Payment::class);
+
+        $payment = $this->paymentService->reconcileReturn(
+            $request->user(), null, $request->query('payment_reference'), $request->query('id'),
+        );
+        if ($payment?->status === 'cancelled') {
+            return redirect()->route('client.payments.cancelled');
+        }
+        if ($payment !== null && ! $payment->isPending()) {
+            return redirect()->route('client.payments.show', $payment);
+        }
 
         return view('client.payments.success');
     }

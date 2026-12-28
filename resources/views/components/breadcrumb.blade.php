@@ -1,9 +1,9 @@
-@props(['items' => []])
+@props(['items' => [], 'homeUrl' => null])
 
 <nav class="libertas-breadcrumb-nav d-flex justify-content-center justify-content-sm-end w-100" aria-label="Breadcrumb">
     <ol class="libertas-breadcrumb-list list-unstyled d-inline-flex align-items-center flex-wrap justify-content-center justify-content-sm-end gap-2 mb-0">
         <li class="d-inline-flex align-items-center">
-            <a href="{{ route('dashboard') }}"
+            <a href="{{ $homeUrl ?? route('dashboard') }}"
                 class="libertas-breadcrumb-link d-inline-flex align-items-center gap-2 text-decoration-none">
                 <svg class="libertas-breadcrumb-home-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
                     viewBox="0 0 20 20">

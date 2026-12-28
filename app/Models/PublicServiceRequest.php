@@ -30,6 +30,7 @@ class PublicServiceRequest extends Model
         'phone',
         'email',
         'immatriculation',
+        'type_vehicule',
         'vehicle_make',
         'vehicle_model',
         'requested_date',
@@ -49,6 +50,12 @@ class PublicServiceRequest extends Model
             'requested_date' => 'date',
             'requested_time' => 'datetime:H:i',
         ];
+    }
+
+    /** @return array<string, string> */
+    public static function technicalVisitVehicleTypes(): array
+    {
+        return array_intersect_key(Vehicle::TYPES, array_flip(['auto', 'tricycle', 'camion']));
     }
 
     /**

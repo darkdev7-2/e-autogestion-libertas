@@ -29,7 +29,7 @@ class VehicleController extends Controller
         $this->authorize('view', $vehicle);
 
         return view('partner.vehicles.show', [
-            'vehicle' => $this->vehicleService->loadForShow($vehicle),
+            'vehicle' => $this->vehicleService->loadForShow($vehicle, auth()->user()),
         ]);
     }
 }

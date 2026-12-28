@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Log;
 
 class ProfileService
 {
+    public function __construct(private readonly VehicleService $vehicleService) {}
+
     /**
      * @param array<string, mixed> $validated
      */
@@ -41,7 +43,9 @@ class ProfileService
     public function delete(User $user): void
     {
         DB::transaction(function () use ($user): void {
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+            $this->vehicleService->deleteOwnedBy($user);
             $user->delete();
-        });
+        }, 3);
     }
 }

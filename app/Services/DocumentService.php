@@ -24,9 +24,13 @@ class DocumentService
     public function getIndexDocumentsForUser(User $user, bool $print = false): LengthAwarePaginator|Collection
     {
         if ($user->isBackofficeUser()) {
-            $query = Document::query()->with(['user', 'vehicle'])->latest();
+            $query = Document::query()->with('user')->latest()->orderByDesc('id');
 
-            return $print ? $query->get() : $query->paginate(20);
+            if ($print) {
+                return $query->with(['vehicle' => fn ($vehicles) => $vehicles->withTrashed()])->get();
+            }
+
+            return $query->with('vehicle')->paginate(config('libertas.admin_list_per_page'));
         }
 
         if ($user->hasAppRole('partner')) {
@@ -90,10 +94,7 @@ class DocumentService
         UploadedFile $file
     ): Document {
         return DB::transaction(function () use ($vehicleId, $type, $title, $expiryDate, $startDate, $amount, $file) {
-            $vehicle = Vehicle::query()
-                ->select(['id', 'user_id'])
-                ->findOrFail($vehicleId);
-
+            $vehicle = $this->lockVehicle($vehicleId);
             $resolvedUserId = (int) $vehicle->user_id;
 
             // Auto-expiration du document précédent du même type
@@ -138,23 +139,17 @@ class DocumentService
                 unset($validated['status']);
             }
 
+            $resolvedVehicleId = (int) ($validated['vehicle_id'] ?? $document->vehicle_id);
+            if ($resolvedVehicleId > 0) {
+                $validated['user_id'] = (int) $this->lockVehicle($resolvedVehicleId)->user_id;
+            }
+
             if ($file !== null) {
                 $this->protectedStorageService->delete($document->file_path);
                 $validated['file_path'] = $this->storeFile($file, $document->vehicle_id, $document->type);
             }
 
             $oldExpiry = $document->expiry_date?->toDateString();
-            $resolvedVehicleId = (int) ($validated['vehicle_id'] ?? $document->vehicle_id);
-
-            if ($resolvedVehicleId > 0) {
-                $resolvedUserId = Vehicle::query()
-                    ->whereKey($resolvedVehicleId)
-                    ->value('user_id');
-
-                if ($resolvedUserId !== null) {
-                    $validated['user_id'] = (int) $resolvedUserId;
-                }
-            }
 
             unset($validated['file']);
             $document->fill($validated);
@@ -234,8 +229,18 @@ class DocumentService
     public function regenerateSchedule(Document $document): void
     {
         DB::transaction(function () use ($document) {
+            $this->lockVehicle($document->vehicle_id);
             $this->reminderService->regenerateForDocument($document->fresh(['vehicle']));
         });
+    }
+
+    private function lockVehicle(int $vehicleId): Vehicle
+    {
+        // Respecter le même ordre de verrouillage que la suppression du compte.
+        $ownerId = Vehicle::query()->whereKey($vehicleId)->value('user_id');
+        $owner = User::withTrashed()->lockForUpdate()->findOrFail($ownerId);
+
+        return $owner->vehicles()->lockForUpdate()->findOrFail($vehicleId);
     }
 
     private function storeFile(UploadedFile $file, int $vehicleId, string $type): string

@@ -1,7 +1,7 @@
 @extends('layouts.public')
 
-@section('title', __('Confidentialité — Autosûr'))
-@section('meta_description', __('Comprenez comment Autosûr traite, protège et conserve les données de ses utilisateurs et de leurs documents automobiles.'))
+@section('title', __('seo.privacy.title'))
+@section('meta_description', __('seo.privacy.description'))
 
 @section('content')
 
